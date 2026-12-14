@@ -92,6 +92,31 @@ try {
   await check('course-task', '#/courses/agentic-ai-foundations/task/lab-c03', 'courses', 'Add a tool', async (br, p) => {
     if (!/laptop/i.test(await br.text())) p.push('task page does not say it is for the laptop');
   });
+  // Quizzes: click the first option every time. The result and the saved score are what matter, not the score itself.
+  await check('course-check', '?o=33#/courses/agentic-ai-foundations/what-an-llm-is', 'courses', 'Section check', async (br, p) => {
+    await br.evaluate('[...document.querySelectorAll("button")].find((b) => /Take the check/.test(b.textContent)).click()');
+    for (let k = 0; k < 3; k++) {
+      if (!(await br.waitFor(`/question ${k + 1} of 3/.test(document.body.textContent)`, 3000))) { p.push(`section check never showed question ${k + 1}`); return; }
+      await br.evaluate('document.querySelector("button.quiz-opt").click()');
+    }
+    if (!(await br.waitFor('/\\d of 3/.test(document.querySelector("h2")?.textContent ?? "")', 3000))) { p.push('section check shows no score'); return; }
+    await br.evaluate('[...document.querySelectorAll("button")].find((b) => /^Done$/.test(b.textContent)).click()');
+    if (!(await br.waitFor('/Last result: \\d of 3/.test(document.body.textContent)', 3000))) p.push('the section check result was not saved');
+  });
+  await check('course-exam', '?o=34#/courses/agentic-ai-foundations/exam', 'courses', 'Exam', async (br, p) => {
+    for (let k = 0; k < 15; k++) {
+      if (!(await br.waitFor(`/question ${k + 1} of 15/.test(document.body.textContent)`, 3000))) { p.push(`exam never showed question ${k + 1} of 15`); return; }
+      await br.evaluate('document.querySelector("button.quiz-opt").click()');
+    }
+    if (!(await br.waitFor('/\\d+ of 15/.test(document.querySelector("h2")?.textContent ?? "")', 3000))) { p.push('exam shows no score'); return; }
+    await br.evaluate('[...document.querySelectorAll("button")].find((b) => /^Done$/.test(b.textContent)).click()');
+    if (!(await br.waitFor('/Best result: \\d+ of 15/.test(document.body.textContent)', 3000))) p.push('the exam result was not saved on the course page');
+  });
+  await check('review-course', '?o=35#/review', 'review', 'Review', async (br, p) => {
+    if (!(await br.evaluate('!!document.querySelector("button[data-source=\\"agentic-ai-foundations\\"]")'))) { p.push('Review has no course filter'); return; }
+    await br.evaluate('document.querySelector("button[data-source=\\"agentic-ai-foundations\\"]").click()');
+    if (!(await br.waitFor('[...document.querySelectorAll("button.btn.primary")].some((b) => /Start \\d+ cards/.test(b.textContent))', 3000))) p.push('filtering Review by course offers no cards');
+  });
   await check('course-missing', '#/courses/does-not-exist', 'courses', 'not found');
   await check('course-coming', '#/courses/agent-evaluation', 'courses', 'coming soon');
   await check('course-section-missing', '#/courses/agentic-ai-foundations/nope', 'courses', 'not found');
