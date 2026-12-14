@@ -2,6 +2,7 @@ import { h, clear } from '../dom.js';
 import { dueIds, newIds } from '../review.js';
 import { pickDay, taskIds } from '../plan.js';
 import { sessionRows } from './watch.js';
+import { courseStates, nextSection } from '../courses.js';
 
 let dayIx = null;
 
@@ -28,6 +29,7 @@ export async function render(ctx, el) {
       h('div', { class: 'bar', style: 'margin-top:10px' }, bar)));
     el.append(h('a', { class: 'card', href: '#/review', style: 'display:block;text-decoration:none;color:inherit;margin-top:10px' },
       h('div', { class: 'row' }, h('div', { class: 'grow' }, h('strong', {}, due + fresh ? `${due} due, ${fresh} new cards` : 'No cards due'), h('div', { class: 'small muted' }, 'Questions, terms and formulas from your notes')), h('span', { class: 'pill next' }, 'Review'))));
+    el.append(await continueCard(ctx));
     const session = weeks.sessions.find((x) => x.n === week.n);
     if (session && (session.videos.length || session.links?.length)) el.append(h('div', { class: 'card', style: 'margin-top:10px' }, h('strong', {}, 'Videos this week'), h('p', { class: 'small muted' }, `Session ${session.n}. Tap a video to watch it and read its text version.`), h('div', { class: 'stack', style: 'margin-top:8px' }, sessionRows(ctx, session, vdata, notes)), h('a', { class: 'small', href: '#/watch', style: 'display:inline-block;margin-top:10px' }, 'All sessions')));
     const chips = h('div', { class: 'chips', style: 'margin:16px 0 4px' });
@@ -47,4 +49,19 @@ export async function render(ctx, el) {
     if (week.introHtml) el.append(h('details', { class: 'card', style: 'margin-top:12px' }, h('summary', {}, 'About this week\'s videos'), h('p', { html: week.introHtml })));
     el.append(h('details', { class: 'card', style: 'margin-top:12px' }, h('summary', {}, 'This week is done when'), h('div', { class: 'plan', html: week.doneHtml })));
   }
+}
+
+// The current course and its next unread section (or its exam when every section is read).
+async function continueCard(ctx) {
+  try {
+    const catalog = await ctx.load('content/courses/catalog.json');
+    const states = courseStates(catalog, ctx.state);
+    const course = catalog.courses.find((c) => states[c.id] === 'current');
+    if (!course) return null;
+    const index = await ctx.load(`content/courses/${course.id}/index.json`);
+    const id = nextSection(course.id, index, ctx.state);
+    const title = id ? index.sections.find((s) => s.id === id).title : null;
+    return h('a', { class: 'card', href: id ? `#/courses/${course.id}/${id}` : `#/courses/${course.id}`, style: 'display:block;text-decoration:none;color:inherit;margin-top:10px' },
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, h('strong', {}, course.title), h('div', { class: 'small muted' }, id ? `Next section: ${title}` : 'Every section is read. Take the exam.')), h('span', { class: 'pill next' }, 'Continue')));
+  } catch { return null; }
 }

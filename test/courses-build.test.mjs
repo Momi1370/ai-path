@@ -74,7 +74,7 @@ test('returns course cards and search entries for the app to merge', async () =>
   assert.deepEqual(cards.map((c) => c.id), ['c-one-s1-1', 'c-one-s1-2', 'c-one-s1-3']);
   assert.deepEqual([cards[0].kind, cards[0].course, cards[0].section, cards[0].front, cards[0].back], ['question', 'one', 's1', 'What is A?', 'Thing A.']);
   const hit = search.find((e) => e.section === 's1');
-  assert.deepEqual([hit.course, hit.id, hit.title], ['one', '', 'First']);
+  assert.deepEqual([hit.course, hit.courseTitle, hit.id, hit.title], ['one', 'Title one', '', 'First']);
   assert.match(hit.text, /Source text of the first section/);
 });
 

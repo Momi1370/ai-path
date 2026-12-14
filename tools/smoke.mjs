@@ -1,6 +1,7 @@
 // Opens every screen in headless Chrome (360 px wide) and checks it rendered without errors.
 // Usage: npm run smoke   (starts its own server; needs Google Chrome, or set CHROME=/path/to/chrome)
 // SHOTS=/some/dir npm run smoke   also saves a screenshot of each screen.
+// SMOKE_ONLY=regex npm run smoke  runs only the checks whose name matches.
 import { launch } from './browser.mjs';
 import { serve } from './serve.mjs';
 
@@ -11,6 +12,7 @@ const shots = process.env.SHOTS;
 let failed = 0;
 
 async function check(name, hash, route, expectText, extra) {
+  if (process.env.SMOKE_ONLY && !new RegExp(process.env.SMOKE_ONLY).test(name)) return;
   const before = b.errors.length;
   await b.evaluate('delete document.body?.dataset.ready').catch(() => {});
   await b.goto(`${base}/index.html${hash}`);
@@ -146,6 +148,16 @@ try {
   await check('search-video', '?o=7#/notes', 'notes', 'Notes', async (br, p) => {
     await br.evaluate('(() => { const i = document.getElementById("q"); i.value = "ROC"; i.dispatchEvent(new Event("input")); })()');
     if (!(await br.waitFor('[...document.querySelectorAll("a.card")].some((a) => /Video · Session 4/.test(a.textContent) && a.getAttribute("href") === "#/notes/v/4jRBRDbJemM")', 5000))) p.push('searching "ROC" in Notes found no video note');
+  });
+  await check('today-courses', '?o=30#/today', 'today', 'Continue', async (br, p) => {
+    if (!(await br.evaluate('[...document.querySelectorAll("a")].some((a) => a.getAttribute("href") === "#/courses/agentic-ai-foundations/a-short-history-of-ai" && /Agentic AI foundations/.test(a.textContent))'))) p.push('Today has no Continue card for the current course');
+  });
+  await check('progress-courses', '?o=31#/progress', 'progress', 'Courses', async (br, p) => {
+    if (!/0 of 10 sections/.test(await br.text())) p.push('Progress shows no per-course block');
+  });
+  await check('search-course', '?o=32#/notes', 'notes', 'Notes', async (br, p) => {
+    await br.evaluate('(() => { const i = document.getElementById("q"); i.value = "probability"; i.dispatchEvent(new Event("input")); })()');
+    if (!(await br.waitFor('[...document.querySelectorAll("a.card")].some((a) => /Course · Agentic AI foundations/.test(a.textContent) && /^#\\/courses\\/agentic-ai-foundations\\//.test(a.getAttribute("href")))', 5000))) p.push('searching "probability" in Notes found no course section');
   });
   // Farsi: off by default; the setting turns it on everywhere, and nothing scrolls sideways.
   await check('farsi-off', '?o=8#/notes/e', 'notes', 'Glossary', async (br, p) => {

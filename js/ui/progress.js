@@ -2,6 +2,7 @@ import { h, toast } from '../dom.js';
 import { stageCounts, STAGES, streak, lastDays } from '../review.js';
 import { isWatched } from '../videos.js';
 import { allVideos } from './watch.js';
+import { courseProgress } from '../courses.js';
 import { buildBackup, parseBackup, NEW_PER_DAY, VOICES, RATES, defaultState } from '../store.js';
 
 const COLORS = { learned: 'var(--good)', familiar: 'var(--accent)', learning: 'var(--muted)', new: 'var(--line)' };
@@ -25,6 +26,7 @@ export async function render(ctx, el) {
     h('div', { class: 'card', style: 'margin-top:10px' }, h('strong', {}, 'Reviews, last 7 days'),
       h('div', { style: 'display:flex;align-items:flex-end;gap:8px;height:96px;margin-top:12px' }, days.map((d) => h('div', { style: 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%' },
         h('span', { class: 'small muted' }, d.reviews || ''), h('div', { style: `width:100%;border-radius:6px 6px 0 0;background:var(--accent);height:${Math.max(3, (60 * d.reviews) / max)}px;opacity:${d.reviews ? 1 : 0.25}` }), h('span', { class: 'small muted' }, d.label))))),
+    await coursesBlock(ctx),
     settings(ctx));
 }
 
@@ -55,4 +57,18 @@ function settings(ctx) {
       } }, 'Save backup'),
       h('button', { type: 'button', class: 'btn small', onClick: () => file.click() }, 'Restore backup'), file,
       h('button', { type: 'button', class: `btn small ${confirmReset ? 'danger' : ''}`, onClick: () => { if (!confirmReset) { confirmReset = true; ctx.rerender(); return; } confirmReset = false; ctx.update(() => defaultState()); toast('Progress reset'); ctx.rerender(); } }, confirmReset ? 'Tap again to erase everything' : 'Reset progress')));
+}
+
+async function coursesBlock(ctx) {
+  const catalog = await ctx.load('content/courses/catalog.json').catch(() => null);
+  const ready = catalog?.courses.filter((c) => c.state === 'ready') ?? [];
+  if (!ready.length) return null;
+  const rows = await Promise.all(ready.map(async (c) => {
+    const p = courseProgress(ctx.state, c.id, await ctx.load(`content/courses/${c.id}/index.json`));
+    const exam = ctx.state.courses.exams[c.id];
+    return h('a', { href: `#/courses/${c.id}`, style: 'display:block;text-decoration:none;color:inherit;padding:8px 0;border-top:1px solid var(--line)' },
+      h('div', { class: 'row' }, h('strong', { class: 'grow' }, c.title), p.examPassed ? h('span', { class: 'pill done' }, 'Passed') : null),
+      h('div', { class: 'small muted' }, `${p.read} of ${p.total} sections · ${p.tasksDone} of ${p.tasksTotal} tasks · ${exam ? `exam ${exam.best}/${exam.total}` : 'exam not taken'}`));
+  }));
+  return h('div', { class: 'card', style: 'margin-top:10px' }, h('strong', {}, 'Courses'), rows);
 }

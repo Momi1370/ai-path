@@ -44,7 +44,7 @@ export async function buildCourses({ planDir, outDir }) {
       index.sections.push({ id: s.id, title: s.title, minutes: Math.max(1, Math.round(words(md) / 200)), hash: s.hash, hasNote: !!study, noteStale });
       for (const c of sectionCards) cards.push({ id: c.id, kind: 'question', course: course.id, section: s.id, front: c.front, back: c.back });
       entry.quizQuestions += quiz.length;
-      search.push({ course: course.id, section: s.id, id: '', title: s.title, text: plain(`${lessonHtml} ${sourceHtml}`).slice(0, 4000) });
+      search.push({ course: course.id, courseTitle: course.title, section: s.id, id: '', title: s.title, text: plain(`${lessonHtml} ${sourceHtml}`).slice(0, 4000) });
     }
     for (const t of tasks.tasks) {
       const md = (await readText(join(dir, 'tasks', `${t.id}.md`))) ?? '';

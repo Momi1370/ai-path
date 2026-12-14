@@ -21,11 +21,11 @@ async function index(ctx, el) {
     if (q.trim().length < 2) return;
     const hits = search(await ctx.load('content/search.json'), q, 30, { fa: ctx.state.settings.farsi });
     results.append(h('div', { class: 'label' }, `${hits.length} result${hits.length === 1 ? '' : 's'}`),
-      ...hits.map(({ entry, snippet }) => h('a', { class: 'card', style: 'text-decoration:none;color:inherit', href: entry.vid ? `#/notes/v/${entry.vid}` : entry.page ? `#/notes/${entry.page}` : `#/notes/ch-${entry.ch}${entry.id ? `/${entry.id}` : ''}` },
-        h('strong', {}, entry.title), h('div', { class: 'small muted' }, entry.vid ? `Video · Session ${entry.session}` : entry.ch ? `Chapter ${entry.ch}` : 'Appendix'), h('div', { class: 'snippet' }, snippet))));
+      ...hits.map(({ entry, snippet }) => h('a', { class: 'card', style: 'text-decoration:none;color:inherit', href: entry.course ? `#/courses/${entry.course}/${entry.section}` : entry.vid ? `#/notes/v/${entry.vid}` : entry.page ? `#/notes/${entry.page}` : `#/notes/ch-${entry.ch}${entry.id ? `/${entry.id}` : ''}` },
+        h('strong', {}, entry.title), h('div', { class: 'small muted' }, entry.course ? `Course · ${entry.courseTitle}` : entry.vid ? `Video · Session ${entry.session}` : entry.ch ? `Chapter ${entry.ch}` : 'Appendix'), h('div', { class: 'snippet' }, snippet))));
     if (!hits.length) results.append(h('div', { class: 'card empty' }, 'Nothing found. Try fewer or different words.'));
   };
-  const input = h('input', { type: 'search', id: 'q', placeholder: 'Search chapters, terms and videos', value: q, 'aria-label': 'Search notes', onInput: (e) => { q = e.target.value; run(); } });
+  const input = h('input', { type: 'search', id: 'q', placeholder: 'Search chapters, terms, videos and courses', value: q, 'aria-label': 'Search notes', onInput: (e) => { q = e.target.value; run(); } });
   el.append(h('h1', {}, 'Notes'), h('p', { class: 'muted' }, 'A textbook of 18 chapters. Search finds the exact section, or the video page that explains it.'), input, results);
   if (q) run();
   const last = ctx.state.last;
