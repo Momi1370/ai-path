@@ -18,6 +18,7 @@ Your progress stays on your phone. Use **Progress → Settings and backup** to s
 - **Watch**: a book of **sessions** (session N = plan week N), each with its videos in order, so you can find and rewatch any video from any week. Every video has its own page: the player, a **text version** (what it teaches, key points, one line to remember), a quick check from its chapter, and previous/next. The search box finds a video by what it explains (for example "ROC"). The **Index** tab keeps the flat list.
 - **Review**: about 195 cards (questions, glossary terms, formulas) scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs), like Taalmaatje. New cards per day can be 3, 5, 10 or 15.
 - **Notes**: 18 chapters, a formula sheet, a reading list, a glossary and full-text search. Your place in each chapter is remembered. **Listen** reads a chapter aloud in a recorded voice (Heart or Emma), highlights the sentence and the word being read, scrolls along, and continues with the next chapter. Tap a sentence to hear it from there. Speed 0.85× to 1.75×, lock-screen controls included.
+- **Courses**: the Dataminded Academy repositories as courses, in a fixed order from mid level to advanced. Each course is split into sections with a lesson note, review cards and a 3-question check, plus the repository's own text (the **Source** view, with a link to the exact file). A course has laptop-only exercises to tick off and a 15-question exam (pass mark 80 %). A section is flagged when its source changed after you read it or after its note was written.
 - **Progress**: videos watched, chapters read, streak, cards by memory stage, reviews per day, and the settings, including **Farsi explanations**.
 - **Farsi** (Progress, Settings): when it is on, a right-to-left Farsi explanation appears under each English paragraph, list item and heading of the chapters, under glossary terms and review cards, and on the video pages, wherever a translation exists. Code, formulas and numbers stay in English. Search also looks in the Farsi text while the setting is on. A chapter that is only partly translated says so at its top.
 
@@ -52,10 +53,22 @@ Two more things are kept in this repo, because the private plan repo does not ho
 
 `tools/build-content.mjs` publishes only the **ML sessions** of the weekly plan, strips clock times, issue links and private remarks, and fails the build if a forbidden word (see `FORBIDDEN` in the script) ends up in any published file. The build track, the calendar and everything personal stay in the private repo.
 
+## Courses
+
+Course data lives in the private plan repo, in `courses/`: `catalog.json` (order, prerequisites, source repository, which sections and exercises to import), `sources.lock.json` (commit, date and a hash of every section), `<course>/source/` and `<course>/tasks/` (imported text, committed so a diff shows what changed upstream) and `<course>/study/<section>.md` (the lesson note, cards and quiz; the format is in `tools/courses/study.mjs`).
+
+```bash
+npm run sync:courses            # fetch the source repositories, rewrite courses/ in the plan repo, list what changed
+npm run build                   # also builds content/courses/ and merges the course cards into content/cards.json
+COURSES_STRICT=1 npm run validate   # every section needs a current study note
+```
+
+The source text belongs to Dataminded Academy and is used under the MIT licence of their repositories (see `THIRD_PARTY_NOTICES.md`). Imported text is treated as untrusted: raw HTML, images and non-http links are dropped when it is rendered.
+
 ## Read-aloud audio
 
 The voices are [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), Heart and Emma, made ahead of time on the Mac: one MP3 per chapter and voice (about 30 MB per voice in total) plus a small JSON file with the time of every sentence and word. Chapter text carries `data-s` / `data-w` marks, so the app highlights what is being read without any speech engine on the phone. Audio is fetched the first time you play a chapter and then kept for offline use. Code, tables, formulas and the answers are not read aloud. Details: `tools/tts/README.md`.
 
 ## Licence
 
-The code is MIT (see `LICENSE`). The notes, cards and plan text are not licensed for reuse. Scheduling by [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT); see `THIRD_PARTY_NOTICES.md`.
+The code is MIT (see `LICENSE`). The notes, cards and plan text are not licensed for reuse, except the imported course text in the Courses tab, which is Dataminded Academy's, under their MIT licence (see `THIRD_PARTY_NOTICES.md`). Scheduling by [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT); see `THIRD_PARTY_NOTICES.md`.
