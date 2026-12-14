@@ -14,6 +14,7 @@ export function defaultState() {
     scroll: {},        // chapter or appendix id -> 0..1, how far you read
     last: '',          // the page you read last, e.g. "ch-9"
     audioPos: {},      // chapter number -> sentence where the voice stopped
+    courses: { read: {}, checks: {}, exams: {}, tasks: {} }, // see migrate(): keys are "<course>/<section>", "<course>/<task>" or "<course>"
     settings: { newPerDay: 10, fontScale: 1, voice: 'heart', rate: 1, farsi: false },
   };
 }
@@ -23,6 +24,17 @@ const mapOf = (v, ok) => (isObject(v) ? Object.fromEntries(Object.entries(v).fil
 
 // Keeps every saved field that has the right shape and resets only the broken ones,
 // so a damaged save or an odd backup never stops the app from starting.
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+function migrateCourses(raw) {
+  const c = isObject(raw) ? raw : {};
+  return {
+    read: mapOf(c.read, (x) => typeof x === 'string'),                                    // section -> source hash when it was marked read
+    checks: mapOf(c.checks, (x) => isObject(x) && isNum(x.score) && isNum(x.total) && typeof x.at === 'string'),
+    exams: mapOf(c.exams, (x) => isObject(x) && isNum(x.best) && isNum(x.total) && typeof x.passed === 'boolean' && typeof x.at === 'string'),
+    tasks: mapOf(c.tasks, (x) => x === true),
+  };
+}
+
 export function migrate(raw) {
   const base = defaultState();
   if (!isObject(raw) || raw.version !== 1) return base;
@@ -37,6 +49,7 @@ export function migrate(raw) {
     scroll: mapOf(raw.scroll, (x) => typeof x === 'number' && x >= 0 && x <= 1),
     last: typeof raw.last === 'string' ? raw.last : '',
     audioPos: mapOf(raw.audioPos, (x) => Number.isInteger(x) && x >= 0),
+    courses: migrateCourses(raw.courses),
     settings: {
       newPerDay: NEW_PER_DAY.includes(s.newPerDay) ? s.newPerDay : base.settings.newPerDay,
       fontScale: typeof s.fontScale === 'number' && s.fontScale >= 0.85 && s.fontScale <= 1.6 ? s.fontScale : 1,

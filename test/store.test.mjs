@@ -53,3 +53,36 @@ test('voice, speed and where the voice stopped are kept; odd values are reset', 
   assert.equal(bad.settings.voice, 'heart');
   assert.equal(bad.settings.rate, 1);
 });
+
+import { defaultState as ds2, migrate as mg2, buildBackup as bb2, parseBackup as pb2 } from '../js/store.js';
+
+test('the default state has empty course progress', () => {
+  assert.deepEqual(ds2().courses, { read: {}, checks: {}, exams: {}, tasks: {} });
+});
+
+test('an old saved state without courses gets the default course progress', () => {
+  const old = { ...ds2() };
+  delete old.courses;
+  assert.deepEqual(mg2(old).courses, { read: {}, checks: {}, exams: {}, tasks: {} });
+});
+
+test('well-shaped course progress survives, broken entries are dropped', () => {
+  const s = { ...ds2(), courses: {
+    read: { 'a/b': 'h1', 'a/c': 5 },
+    checks: { 'a/b': { score: 2, total: 3, at: '2026-12-14' }, 'a/c': 'oops' },
+    exams: { a: { best: 12, total: 15, passed: true, at: '2026-12-14' }, b: 'oops' },
+    tasks: { 'a/t': true, 'a/u': 'yes' },
+  } };
+  const m = mg2(s).courses;
+  assert.deepEqual(m.read, { 'a/b': 'h1' });
+  assert.deepEqual(Object.keys(m.checks), ['a/b']);
+  assert.deepEqual(Object.keys(m.exams), ['a']);
+  assert.deepEqual(m.tasks, { 'a/t': true });
+});
+
+test('a backup made before courses existed restores without error', () => {
+  const old = { ...ds2() };
+  delete old.courses;
+  const restored = pb2(bb2(old));
+  assert.deepEqual(restored.courses, { read: {}, checks: {}, exams: {}, tasks: {} });
+});
