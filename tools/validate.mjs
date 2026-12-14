@@ -5,6 +5,42 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const json = async (p) => JSON.parse(await readFile(root + p, 'utf8'));
 
+// Course content: content/courses/**. `strict` also requires a current study note for every section.
+export async function validateCourses(base = root, { strict = false } = {}) {
+  const problems = [];
+  const cat = await json2(base, 'content/courses/catalog.json');
+  if (!cat) return problems;
+  const ids = new Set(cat.courses.map((c) => c.id));
+  for (const c of cat.courses) {
+    for (const p of c.prerequisites) if (!ids.has(p)) problems.push(`${c.id}: unknown prerequisite ${p}`);
+    if (c.state !== 'ready') continue;
+    for (const k of ['commit', 'date', 'license', 'repo']) if (!c[k]) problems.push(`${c.id}: no ${k} for the attribution`);
+    const index = await json2(base, `content/courses/${c.id}/index.json`);
+    if (!index?.sections.length) { problems.push(`${c.id}: no sections`); continue; }
+    for (const t of index.tasks) {
+      const page = await json2(base, `content/courses/${c.id}/t/${t.id}.json`);
+      if (!page?.html) problems.push(`${c.id}/${t.id}: exercise page is empty`);
+    }
+    for (const sec of index.sections) {
+      const name = `${c.id}/${sec.id}`;
+      const page = await json2(base, `content/courses/${c.id}/s/${sec.id}.json`);
+      if (!page?.sourceHtml?.trim()) { problems.push(`${name}: source text is empty`); continue; }
+      if (/\[verify\]/.test(JSON.stringify(page))) problems.push(`${name}: contains [verify]`);
+      if (/\bTODO\b/.test(page.lessonHtml + page.sourceHtml)) problems.push(`${name}: contains TODO`);
+      if (!sec.hasNote) { if (strict) problems.push(`${name} has no study note`); continue; }
+      if (strict && sec.noteStale) problems.push(`${name}: the study note is out of date`);
+      const w = plainWords(page.lessonHtml);
+      if (w < 150 || w > 400) problems.push(`${name}: lesson has ${w} words (needs 150 to 400)`);
+      if (page.cards.length < 3 || page.cards.length > 6) problems.push(`${name}: ${page.cards.length} cards (needs 3 to 6)`);
+      if (page.quiz.length !== 3) problems.push(`${name}: ${page.quiz.length} quiz questions (needs 3)`);
+      for (const q of page.quiz) if (q.options.length < 3 || !(q.answer >= 0 && q.answer < q.options.length)) problems.push(`${name}: quiz question ${q.id} has a bad answer or too few options`);
+    }
+  }
+  return problems;
+}
+const json2 = (base, p) => readFile(base + p, 'utf8').then(JSON.parse, () => null);
+const plainWords = (html) => html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+
 export async function validate() {
   const problems = [];
   const toc = await json('content/toc.json'), cards = await json('content/cards.json'), videos = await json('content/videos.json');
@@ -44,6 +80,7 @@ export async function validate() {
     if (new Set(tasks).size !== tasks.length) problems.push(`${d.label}: duplicate task ids`);
     for (const m of d.html.matchAll(/#\/watch\/([\w-]{11})/g)) if (!videos.videos.some((v) => v.id === m[1])) problems.push(`${d.label}: video ${m[1]} is not in the video list`);
   }
+  problems.push(...(await validateCourses(root, { strict: process.env.COURSES_STRICT === '1' })));
   for (const f of pre.files) await access(root + f).catch(() => problems.push(`precache lists a missing file ${f}`));
   if (!search.length) problems.push('empty search index');
   // read-aloud audio: only chapters whose text still matches may be listed, and every file must exist

@@ -12,6 +12,7 @@ import { Marked } from 'marked';
 import katex from 'katex/dist/katex.mjs';
 import { annotate } from './speech.mjs';
 import { listBlocks, injectFarsi, loadFa } from './i18n.mjs';
+import { buildCourses } from './courses/build.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PLAN_REPO = join(ROOT, '..', 'AI-Engineering-Plan-2026-27');
@@ -392,6 +393,12 @@ async function main() {
   for (const d of plan.days) for (const m of d.md.matchAll(/\[([^\]]+)\]\((https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}[^)]*)\)/g)) {
     const id = youtubeId(m[2]);
     if (id && !known.has(id)) { known.add(id); extra.push({ n: 100 + extra.length, id, title: m[1], source: '', duration: '', layer: 'This week', chapters: [], status: 'Next' }); }
+  }
+  // courses: built from the plan repo's courses/ folder; their cards and search entries join the ML ones
+  if (existsSync(join(PLAN_REPO, 'courses/catalog.json'))) {
+    const built = await buildCourses({ planDir: PLAN_REPO, outDir: ROOT });
+    cards.push(...built.cards);
+    search.push(...built.search);
   }
   const titles = Object.fromEntries([...videoTitles].map(([k, v]) => [k, v]));
   await writeFile(out('content/videos.json'), JSON.stringify({ videos: videos.concat(extra), titles }));
