@@ -69,6 +69,30 @@ try {
   await check('formulas', '#/notes/a', 'notes', 'Formula sheet');
   await check('glossary', '#/notes/e', 'notes', 'Glossary');
   await check('progress', '#/progress', 'progress', 'Cards by stage');
+  await check('courses', '#/courses', 'courses', 'Agentic AI foundations', async (br, p) => {
+    const t = await br.text();
+    for (const w of ['Context engineering', 'APIs in plain words', 'Coming soon']) if (!t.includes(w)) p.push(`course map is missing "${w}"`);
+    if (!(await br.evaluate('document.querySelector("a[href=\\"#/courses/agentic-ai-foundations\\"]")'))) p.push('no link to the first course');
+    if (!(await br.evaluate('new Set([...document.querySelectorAll("nav.tabs a")].map((a) => a.offsetTop)).size === 1'))) p.push('the tab bar wraps onto two rows');
+  });
+  await check('course', '#/courses/agentic-ai-foundations', 'courses', 'Dataminded Academy', async (br, p) => {
+    const t = await br.text();
+    for (const w of ['A short history of AI', 'Tasks', 'laptop', 'MIT', 'Exam']) if (!t.includes(w)) p.push(`course page is missing "${w}"`);
+    if (!(await br.evaluate('[...document.querySelectorAll("a")].some((a) => /^https:\\/\\/github\\.com\\/datamindedacademy\\/agentic-ai-foundations/.test(a.href))'))) p.push('no link to the source repository');
+  });
+  await check('course-section', '#/courses/agentic-ai-foundations/what-an-llm-is', 'courses', 'What an LLM is', async (br, p) => {
+    const t = await br.text();
+    for (const w of ['Lesson', 'Source', 'Mark as read']) if (!t.includes(w)) p.push(`section page is missing "${w}"`);
+    await br.evaluate('[...document.querySelectorAll("button.chip")].find((b) => /Source/.test(b.textContent)).click()');
+    if (!(await br.waitFor('/probabilit/i.test(document.querySelector("article.read")?.textContent ?? "")', 5000))) p.push('the Source view does not show the source text');
+    if (!(await br.evaluate('!document.querySelector("article.read script, article.read img")'))) p.push('source text carries live markup');
+  });
+  await check('course-task', '#/courses/agentic-ai-foundations/task/lab-c03', 'courses', 'Add a tool', async (br, p) => {
+    if (!/laptop/i.test(await br.text())) p.push('task page does not say it is for the laptop');
+  });
+  await check('course-missing', '#/courses/does-not-exist', 'courses', 'not found');
+  await check('course-coming', '#/courses/agent-evaluation', 'courses', 'coming soon');
+  await check('course-section-missing', '#/courses/agentic-ai-foundations/nope', 'courses', 'not found');
 
   // Read-aloud: press Listen, the voice plays and the sentence and word being read are highlighted and move on.
   await check('listen', '#/notes/ch-9', 'notes', 'Logistic regression', async (br, p) => {
@@ -164,6 +188,9 @@ try {
   await check('offline-today', '?o=1#/today', 'today', 'This week');
   await check('offline-chapter', '?o=2#/notes/ch-9', 'notes', 'Logistic regression', async (br, p) => { if (!(await br.evaluate('[...document.images].every((i) => i.complete && i.naturalWidth > 0)'))) p.push('an image is missing offline'); });
   await check('offline-review', '?o=3#/review', 'review', 'Review');
+  await check('offline-course', '?o=4#/courses/agentic-ai-foundations/what-an-llm-is', 'courses', 'What an LLM is', async (br, p) => {
+    if (!(await br.evaluate('document.querySelector("article.read")?.textContent.length > 200'))) p.push('the section text is not available offline');
+  });
   await b.offline(false);
 } finally {
   await b.close();

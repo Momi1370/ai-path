@@ -5,12 +5,14 @@ import * as today from './ui/today.js';
 import * as watch from './ui/watch.js';
 import * as review from './ui/review.js';
 import * as notes from './ui/notes.js';
+import * as courses from './ui/courses.js';
 import * as progress from './ui/progress.js';
 
 const TABS = [
   ['today', 'Today', '<path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/>'],
   ['watch', 'Watch', '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>'],
   ['review', 'Review', '<rect x="4" y="6" width="14" height="12" rx="2"/><path d="M8 3h12v12"/>'],
+  ['courses', 'Courses', '<path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5v4c0 1 2.2 2.5 5 2.5s5-1.5 5-2.5v-4"/>'],
   ['notes', 'Notes', '<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13C17 4 14 4.5 12 6z"/><path d="M12 6v13"/>'],
   ['progress', 'Progress', '<path d="M5 20V11"/><path d="M12 20V5"/><path d="M19 20v-6"/>'],
 ];
@@ -41,7 +43,7 @@ const ctx = {
 const parse = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
 
 async function render(fresh = true) {
-  const [name = 'today', a, b] = parse();
+  const [name = 'today', a, b, c] = parse();
   const route = TABS.some(([id]) => id === name) ? name : 'today';
   const keepScroll = !fresh ? scrollY : 0;
   applyFarsi(ctx.state.settings.farsi);
@@ -55,6 +57,7 @@ async function render(fresh = true) {
     else if (route === 'watch') await watch.render(ctx, root, a);
     else if (route === 'review') await review.render(ctx, root);
     else if (route === 'notes') await notes.render(ctx, root, a, b);
+    else if (route === 'courses') await courses.render(ctx, root, a, b, c);
     else await progress.render(ctx, root);
   } catch (e) {
     console.warn(e);
