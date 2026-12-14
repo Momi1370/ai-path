@@ -16,10 +16,14 @@ function outsideCode(md, fn) {
   return md.split(/(^```[\s\S]*?^```)/m).map((part, i) => (i % 2 ? part : part.split(/(`[^`\n]*`)/).map((p, j) => (j % 2 ? p : fn(p))).join(''))).join('');
 }
 
-export function cleanMarkdown(md) {
+export function cleanMarkdown(md, { dropTodo = true } = {}) {
   let text = md.replace(/<!--[\s\S]*?-->/g, '');
   text = outsideCode(text, stripTags);
   text = text.replace(/\[click\]\s*/g, '').replace(/\sv-click(="[^"]*")?/g, '');
-  text = text.split('\n').filter((l) => !/\bTODO\b|\[verify\]/.test(l)).join('\n');
+  if (dropTodo) text = text.split('\n').filter((l) => !/\bTODO\b|\[verify\]/.test(l)).join('\n');
   return text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+
+// Catalog-driven replacements of text that does not belong in the app (a trainer's first name,
+// "(review 20 Nov)" notes). `pairs` is [[regexSource, replacement], ...].
+export const scrub = (md, pairs = []) => pairs.reduce((text, [pattern, to]) => text.replace(new RegExp(pattern, 'gm'), to), md);

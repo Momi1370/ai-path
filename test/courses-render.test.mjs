@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanMarkdown, sectionHash } from '../tools/courses/clean.mjs';
+import { cleanMarkdown, sectionHash, scrub } from '../tools/courses/clean.mjs';
 import { renderCourseMarkdown } from '../tools/courses/render.mjs';
 
 test('cleanMarkdown drops comments, scripts, styles and Vue components', () => {
@@ -52,4 +52,19 @@ test('a relative link is resolved against baseUrl', () => {
 
 test('images from upstream are not rendered', () => {
   assert.doesNotMatch(renderCourseMarkdown('![x](/img/a.png)'), /<img/i);
+});
+
+test('scrub applies each [pattern, replacement] pair and leaves text without a match alone', () => {
+  assert.equal(scrub("Stefan's picture (review 20 Nov) of Stefan", [["Stefan's", "the author's"], ['\\s*\\(review \\d+ \\w+\\)', ''], ['Stefan', 'the author']]), "the author's picture of the author");
+  assert.equal(scrub('nothing here', [['zzz', 'y']]), 'nothing here');
+  assert.equal(scrub('keep', undefined), 'keep');
+});
+
+test('scrub patterns match at the start of every line', () => {
+  assert.equal(scrub('first\n~2 min. second\nBridge: skip me\nthird', [['^~[\\d.]+ min\\.? ?', ''], ['^Bridge:.*\\n?', '']]), 'first\nsecond\nthird');
+});
+
+test('cleanMarkdown can keep TODO lines (exercise text says "fill in TODO 1")', () => {
+  assert.equal(cleanMarkdown('Fill in TODO 1 to 3', { dropTodo: false }), 'Fill in TODO 1 to 3');
+  assert.equal(cleanMarkdown('Fill in TODO 1 to 3'), '');
 });
