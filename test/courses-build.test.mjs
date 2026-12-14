@@ -105,6 +105,14 @@ test('validateCourses: strict mode reports a section without a note and a note t
   assert.deepEqual(await validateCourses(outDir + '/', { strict: false }), []);
 });
 
+test('validateCourses: requires a current note for every section by default', async () => {
+  const planDir = await plan({ notes: { s1: note('s1', 'OLD') } }), outDir = await out();
+  await buildCourses({ planDir, outDir });
+  const problems = (await validateCourses(outDir + '/')).join('\n');
+  assert.match(problems, /one\/s2 has no study note/);
+  assert.match(problems, /one\/s1: the study note is out of date/);
+});
+
 test('validateCourses: reports a note with too few quiz questions even outside strict mode', async () => {
   const short = note('s1', 'h1').replace(/\n3\. Q3\?[\s\S]*$/, '\n');
   const planDir = await plan({ notes: { s1: short } }), outDir = await out();

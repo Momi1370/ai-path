@@ -5,8 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const json = async (p) => JSON.parse(await readFile(root + p, 'utf8'));
 
-// Course content: content/courses/**. `strict` also requires a current study note for every section.
-export async function validateCourses(base = root, { strict = false } = {}) {
+// Course content: content/courses/**. Unless `strict` is false, every section needs a current study note.
+export async function validateCourses(base = root, { strict = true } = {}) {
   const problems = [];
   const cat = await json2(base, 'content/courses/catalog.json');
   if (!cat) return problems;
@@ -80,7 +80,7 @@ export async function validate() {
     if (new Set(tasks).size !== tasks.length) problems.push(`${d.label}: duplicate task ids`);
     for (const m of d.html.matchAll(/#\/watch\/([\w-]{11})/g)) if (!videos.videos.some((v) => v.id === m[1])) problems.push(`${d.label}: video ${m[1]} is not in the video list`);
   }
-  problems.push(...(await validateCourses(root, { strict: process.env.COURSES_STRICT === '1' })));
+  problems.push(...(await validateCourses(root)));
   for (const f of pre.files) await access(root + f).catch(() => problems.push(`precache lists a missing file ${f}`));
   if (!search.length) problems.push('empty search index');
   // read-aloud audio: only chapters whose text still matches may be listed, and every file must exist
