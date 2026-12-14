@@ -60,7 +60,7 @@ Course data lives in the private plan repo, in `courses/`: `catalog.json` (order
 ```bash
 npm run sync:courses            # fetch the source repositories, rewrite courses/ in the plan repo, list what changed
 npm run build                   # also builds content/courses/ and merges the course cards into content/cards.json
-COURSES_STRICT=1 npm run validate   # every section needs a current study note
+npm run validate                # every section needs a current study note
 ```
 
 The source text belongs to Dataminded Academy and is used under the MIT licence of their repositories (see `THIRD_PARTY_NOTICES.md`). Imported text is treated as untrusted: raw HTML, images and non-http links are dropped when it is rendered.
