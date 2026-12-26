@@ -11,10 +11,10 @@ import * as proof from './ui/proof.js';
 
 const TABS = [
   ['today', 'Today', '<path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/>'],
-  ['watch', 'Watch', '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>'],
-  ['review', 'Review', '<rect x="4" y="6" width="14" height="12" rx="2"/><path d="M8 3h12v12"/>'],
   ['courses', 'Courses', '<path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5v4c0 1 2.2 2.5 5 2.5s5-1.5 5-2.5v-4"/>'],
+  ['review', 'Review', '<rect x="4" y="6" width="14" height="12" rx="2"/><path d="M8 3h12v12"/>'],
   ['notes', 'Notes', '<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13C17 4 14 4.5 12 6z"/><path d="M12 6v13"/>'],
+  ['watch', 'Watch', '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>'],
   ['progress', 'Progress', '<path d="M5 20V11"/><path d="M12 20V5"/><path d="M19 20v-6"/>'],
 ];
 

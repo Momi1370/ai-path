@@ -30,11 +30,11 @@ export const dueIds = (state, cards, now = new Date(), kind = '') =>
 
 export const freshToday = (state, now = new Date()) => state.log[localDate(now)]?.fresh ?? 0;
 
-// Questions first, then terms, then formulas: the order they appear in the notes.
-export function newIds(state, cards, now = new Date(), kind = '') {
+// Lowest `first` rank first (see cardRank); then questions, terms, formulas, in the order they appear in the notes.
+export function newIds(state, cards, now = new Date(), kind = '', first = () => 0) {
   const left = Math.max(0, state.settings.newPerDay - freshToday(state, now));
   const rank = (c) => KINDS.indexOf(c.kind);
-  return cards.filter((c) => (!kind || c.kind === kind) && !state.cards[c.id]).sort((a, b) => rank(a) - rank(b)).slice(0, left).map((c) => c.id);
+  return cards.filter((c) => (!kind || c.kind === kind) && !state.cards[c.id]).sort((a, b) => first(a) - first(b) || rank(a) - rank(b)).slice(0, left).map((c) => c.id);
 }
 
 export function gradeCard(state, id, g, now = new Date()) {

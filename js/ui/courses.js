@@ -1,10 +1,11 @@
 import { h } from '../dom.js';
-import { courseStates, courseProgress, nextSection, sectionFlags, toggleTask, drawExam, drawBankExam, passCount, recordExam, practicalScore, duration, EXAM_SIZE, NO_LICENCE } from '../courses.js';
+import { courseStates, groupSections, nextStep, sectionFlags, toggleTask, drawExam, drawBankExam, passCount, recordExam, practicalScore, duration, EXAM_SIZE, NO_LICENCE } from '../courses.js';
 import { renderSection } from './course-section.js';
 import { runQuiz } from './quiz.js';
 import { renderPractical } from './practical.js';
+import { loadCourse, stepRow, lessonBar, trackBar } from './steps.js';
 
-const STATE_LABEL = { done: 'Done', current: 'Current', next: 'Next', later: 'Later', coming: 'Coming soon' };
+const STATE_LABEL = { done: 'Exam passed', current: 'Current', next: 'Next', later: 'Later', coming: 'Coming soon' };
 const PILL = { done: 'done', current: 'next', next: 'next', later: '', coming: '' };
 const back = h.bind(null, 'a', { class: 'small', href: '#/courses' }, '‹ All courses');
 let finished = null;   // the last exam result, so it is still there after going to reread a section
@@ -28,20 +29,16 @@ export async function render(ctx, el, id, sub, task) {
 
 async function map(ctx, el, catalog) {
   const states = courseStates(catalog, ctx.state);
-  const indexes = Object.fromEntries(await Promise.all(catalog.courses.filter((c) => c.state === 'ready').map(async (c) => [c.id, await ctx.load(`content/courses/${c.id}/index.json`)])));
-  el.append(h('h1', {}, 'Courses'), h('p', { class: 'muted' }, 'In this order, from mid level to advanced. Each course comes from a Dataminded Academy repository.'),
-    h('a', { class: 'btn wide', href: '#/proof' }, 'Proof of work'));
-  const list = h('div', { class: 'stack', style: 'margin-top:12px' });
-  catalog.courses.forEach((c, n) => {
-    const st = states[c.id], ready = c.state === 'ready';
-    const p = ready ? courseProgress(ctx.state, c.id, indexes[c.id]) : null;
-    const exam = ctx.state.courses.exams[c.id];
-    const body = [h('div', { class: 'row' }, h('span', { class: 'vnum' }, n + 1), h('strong', { class: 'grow' }, c.title), h('span', { class: `pill ${PILL[st]}` }, STATE_LABEL[st])),
-      h('div', { class: 'small muted', style: 'margin-top:4px' }, c.summary),
-      ready ? h('div', { class: 'small muted', style: 'margin-top:6px' }, `${p.read} of ${p.total} sections read · ${p.tasksDone} of ${p.tasksTotal} tasks · ${exam ? `exam ${exam.best}/${exam.total}${exam.passed ? ' passed' : ''}` : 'exam not taken'}`) : null];
-    list.append(ready ? h('a', { class: 'card', href: `#/courses/${c.id}`, style: 'text-decoration:none;color:inherit' }, body) : h('div', { class: 'card', style: 'opacity:.7' }, body));
-  });
-  el.append(list);
+  const ready = catalog.courses.filter((c) => c.state === 'ready');
+  const data = Object.fromEntries(await Promise.all(ready.map(async (c) => [c.id, await loadCourse(ctx, c.id)])));
+  el.append(h('h1', {}, 'Courses'), h('p', { class: 'muted' }, 'Six steps from the basics to a capstone, built on the Dataminded Academy repositories. In each course: read the lessons, do the labs, pass the exam, build the practical.'),
+    trackBar(ready, states), h('p', { class: 'small muted' }, `${ready.filter((c) => states[c.id] === 'done').length} of ${ready.length} exams passed`));
+  el.append(h('div', { class: 'stack' }, catalog.courses.map((c, n) => {
+    const st = states[c.id], open = data[c.id];
+    const body = [h('div', { class: 'row' }, h('span', { class: `num ${st}` }, st === 'done' ? '✓' : n + 1), h('strong', { class: 'grow' }, c.title), st === 'later' ? null : h('span', { class: `pill ${PILL[st]}` }, STATE_LABEL[st])),
+      h('div', { class: 'small muted', style: 'margin:6px 0 0' }, c.summary), open ? stepRow(ctx, c, open) : null];
+    return open ? h('a', { class: 'card link', href: `#/courses/${c.id}` }, body) : h('div', { class: 'card', style: 'opacity:.7' }, body);
+  })), h('a', { class: 'btn wide', style: 'margin-top:12px', href: '#/proof' }, 'Proof of work'));
 }
 
 function attribution(course) {
@@ -50,27 +47,29 @@ function attribution(course) {
   return h('p', { class: 'small muted' }, course.license === null ? [`Course by Dataminded Academy. ${NO_LICENCE}`, source] : [`Course material by Dataminded Academy, ${course.license} licence.`, source]);
 }
 
-function coursePage(ctx, el, course, index, { bank, practical }) {
-  const p = courseProgress(ctx.state, course.id, index);
-  const upNext = nextSection(course.id, index, ctx.state);
-  el.append(back(), h('h1', {}, course.title), h('p', { class: 'muted' }, course.summary), attribution(course),
-    h('div', { class: 'card' }, h('div', { class: 'row' }, h('strong', { class: 'grow' }, `${p.read} of ${p.total} sections read`), h('span', { class: 'small muted' }, `${Math.round((100 * p.read) / Math.max(1, p.total))}%`)),
-      h('div', { class: 'bar', style: 'margin-top:8px' }, h('i', { style: `width:${(100 * p.read) / Math.max(1, p.total)}%;background:var(--accent)` })),
-      upNext ? h('a', { class: 'btn primary wide', style: 'margin-top:10px', href: `#/courses/${course.id}/${upNext}` }, p.read ? 'Continue' : 'Start') : null),
-    h('h2', {}, 'Sections'), h('div', { class: 'stack' }, index.sections.map((s, n) => {
-      const f = sectionFlags(ctx.state, course.id, s), chk = ctx.state.courses.checks[`${course.id}/${s.id}`];
-      return h('a', { class: 'vrow', href: `#/courses/${course.id}/${s.id}`, style: 'text-decoration:none;color:inherit' }, h('span', { class: 'vnum' }, n + 1),
-        h('span', { class: 'grow', style: 'min-width:0' }, h('div', {}, s.title), h('div', { class: 'small muted' }, `${s.minutes} min${chk ? ` · check ${chk.score}/${chk.total}` : ''}${s.hasNote ? '' : course.license === null ? ' · no note yet' : ' · source only'}`)),
-        f.changedSinceRead ? h('span', { class: 'pill next' }, 'Changed') : f.noteStale ? h('span', { class: 'pill next' }, 'Note old') : f.read ? h('span', { class: 'pill done' }, 'Read') : null);
-    })),
-    h('h2', {}, 'Tasks'), h('p', { class: 'small muted' }, 'Hands-on exercises: do these at your laptop.'),
-    h('div', { class: 'card' }, index.tasks.map((t) => {
+function coursePage(ctx, el, course, index, files) {
+  const { bank, practical } = files, step = nextStep(ctx.state, course, index, files);
+  el.append(back(), h('h1', {}, course.title), h('p', { class: 'muted' }, course.summary),
+    h('div', { class: 'card hero' }, stepRow(ctx, course, { index, files }), lessonBar(ctx, course, index),
+      step ? [h('p', { class: 'next' }, step.text), h('a', { class: 'btn primary wide', href: step.href }, step.button)] : h('p', { class: 'next' }, 'Course complete. Add your project to the ', h('a', { href: '#/proof' }, 'proof page'), '.')),
+    h('h2', {}, 'Lessons'), groupSections(index.sections).map((g) => h('div', { class: 'card rows' }, g.name ? h('p', { class: 'label' }, g.name) : null, g.items.map((s) => lessonRow(ctx, course, s)))),
+    h('h2', {}, 'Labs'), h('p', { class: 'small muted' }, 'Hands-on exercises: do these at your laptop.'),
+    h('div', { class: 'card rows' }, index.tasks.map((t) => {
       const on = !!ctx.state.courses.tasks[`${course.id}/${t.id}`];
       return h('div', { class: `row task${on ? ' done' : ''}` }, h('button', { type: 'button', class: 'check', role: 'checkbox', 'aria-checked': String(on), 'aria-label': `Done: ${t.title}`, onClick: () => { ctx.update((st) => toggleTask(st, course.id, t.id)); ctx.rerender(); } }, on ? '✓' : ''),
-        h('a', { class: 'grow txt', href: `#/courses/${course.id}/task/${t.id}` }, t.title), h('span', { class: 'pill' }, 'laptop'));
+        h('a', { class: 'grow txt plain', href: `#/courses/${course.id}/task/${t.id}` }, t.title), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
     })),
     h('h2', {}, 'Exam'), examCard(ctx, course, bank),
-    practical ? [h('h2', {}, 'Practical exam'), practicalCard(ctx, course, practical)] : null);
+    practical ? [h('h2', {}, 'Practical exam'), practicalCard(ctx, course, practical)] : null,
+    h('div', { style: 'margin-top:20px' }, attribution(course)));
+}
+
+function lessonRow(ctx, course, s) {
+  const f = sectionFlags(ctx.state, course.id, s), chk = ctx.state.courses.checks[`${course.id}/${s.id}`];
+  const note = `${s.minutes} min${chk ? ` · check ${chk.score}/${chk.total}` : ''}${s.hasNote ? '' : course.license === null ? ' · no note yet' : ' · source only'}`;
+  return h('a', { class: 'lesson', href: `#/courses/${course.id}/${s.id}` }, h('span', { class: `num ${f.read ? 'done' : ''}`, 'aria-label': f.read ? `Lesson ${s.n}, read` : `Lesson ${s.n}` }, f.read ? '✓' : s.n),
+    h('span', { class: 'grow' }, h('div', {}, s.short), h('div', { class: 'small muted' }, note)),
+    f.changedSinceRead ? h('span', { class: 'pill next' }, 'Changed') : f.noteStale ? h('span', { class: 'pill next' }, 'Note old') : h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
 }
 
 const quizCount = (course) => course.quizQuestions ?? 0;
@@ -79,10 +78,10 @@ function examCard(ctx, course, bank) {
   const record = ctx.state.courses.exams[course.id];
   const result = bank?.length ? record?.bank : record;
   const size = Math.min(EXAM_SIZE, bank?.length || quizCount(course));
-  if (!size) return h('div', { class: 'card' }, h('p', { class: 'small muted', style: 'margin:0' }, 'The exam opens when the sections have study notes.'));
+  if (!size) return h('div', { class: 'card' }, h('p', { class: 'small muted', style: 'margin:0' }, 'The exam opens when the lessons have study notes.'));
   const about = bank?.length
-    ? `${size} questions from a separate exam bank that the lessons do not show, spread over the sections. Pass mark ${passCount(size)}.`
-    : `${size} questions drawn from every section of this course. Pass mark ${passCount(size)}.`;
+    ? `${size} questions from a separate exam bank that the lessons do not show, spread over the lessons. Pass mark ${passCount(size)}.`
+    : `${size} questions drawn from every lesson of this course. Pass mark ${passCount(size)}.`;
   return h('div', { class: 'card' }, h('p', { style: 'margin-top:0' }, about),
     result ? h('p', { class: 'small muted' }, `Best result: ${result.best} of ${result.total}${result.passed ? ', passed' : ''}.`) : null,
     bank?.length && !result && record?.passed ? h('p', { class: 'small muted' }, 'You passed the older exam made of lesson quizzes. The proof page needs a pass of this one.') : null,
@@ -99,7 +98,7 @@ function practicalCard(ctx, course, practical) {
 async function exam(ctx, el, course, index, { bank }) {
   const fromBank = Boolean(bank?.length);
   if (finished?.id !== course.id) finished = null;
-  el.append(back(), h('h1', {}, `${course.title}: exam`));
+  el.append(h('a', { class: 'small', href: `#/courses/${course.id}` }, `‹ ${course.title}`), h('h1', {}, 'Exam'));
   let questions = finished?.questions;
   if (!questions && fromBank) questions = drawBankExam(bank, EXAM_SIZE, Math.random);
   else if (!questions) {

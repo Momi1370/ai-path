@@ -126,3 +126,50 @@ export function courseStates(catalog, state) {
 }
 
 export const nextSection = (courseId, index, state) => index.sections.find((s) => !(`${courseId}/${s.id}` in state.courses.read))?.id ?? null;
+
+// Lessons titled "RAG · The problem" belong to the part "RAG". Consecutive lessons of one part form a group.
+export function groupSections(sections) {
+  const groups = [];
+  sections.forEach((s, i) => {
+    const [, part = null, short = s.title] = /^(.+?) · (.+)$/.exec(s.title) ?? [];
+    if (!groups.length || groups.at(-1).name !== part) groups.push({ name: part, items: [] });
+    groups.at(-1).items.push({ ...s, short, n: i + 1 });
+  });
+  return groups;
+}
+
+// The four steps of a course. `files` is its exam.json: { bank, practical }.
+export function courseSteps(state, course, index, { bank, practical }) {
+  const p = courseProgress(state, course.id, index), exam = state.courses.exams[course.id];
+  const result = bank?.length ? exam?.bank : exam;
+  const steps = [
+    { key: 'lessons', label: 'Lessons', text: `${p.read}/${p.total}`, done: p.total > 0 && p.read === p.total },
+    { key: 'labs', label: 'Labs', text: `${p.tasksDone}/${p.tasksTotal}`, done: p.tasksDone === p.tasksTotal },
+    { key: 'exam', label: 'Exam', text: result ? `${result.best}/${result.total}` : 'to do', done: examPassed(state, course.id, Boolean(bank?.length)) },
+  ];
+  if (practical) { const score = practicalScore(practical, state, course.id); steps.push({ key: 'practical', label: 'Practical', text: score.points ? `${score.points}/100` : 'to do', done: score.passed }); }
+  return steps;
+}
+
+// What to do now in this course, or null when all of it is done.
+export function nextStep(state, course, index, files) {
+  const base = `#/courses/${course.id}`, open = new Set(courseSteps(state, course, index, files).filter((s) => !s.done).map((s) => s.key));
+  const section = index.sections.find((s) => s.id === nextSection(course.id, index, state));
+  if (section) return { kind: 'lesson', text: `Next lesson: ${section.title}`, button: index.sections[0] === section ? 'Start' : 'Continue', href: `${base}/${section.id}` };
+  const task = index.tasks.find((t) => !state.courses.tasks[`${course.id}/${t.id}`]);
+  if (task) return { kind: 'lab', text: `Next lab, at your laptop: ${task.title}`, button: 'Open the lab', href: `${base}/task/${task.id}` };
+  if (open.has('exam')) return { kind: 'exam', text: 'Lessons and labs are done. Time for the exam.', button: 'Take the exam', href: `${base}/exam` };
+  if (open.has('practical')) return { kind: 'practical', text: `Practical: ${files.practical.title}`, button: 'Open the practical', href: `${base}/practical` };
+  return null;
+}
+
+// Order for new cards: 0 = from something you read, 1 = from the current course, 2 = the rest.
+export const cardRank = (state, currentId) => (c) => {
+  if (c.course ? `${c.course}/${c.section}` in state.courses.read : c.ch && state.read[`ch-${c.ch}`]) return 0;
+  return c.course && c.course === currentId ? 1 : 2;
+};
+
+export const currentCourse = (catalog, state) => {
+  const states = courseStates(catalog, state);
+  return catalog.courses.find((c) => states[c.id] === 'current') ?? null;
+};

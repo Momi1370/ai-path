@@ -2,6 +2,7 @@ import { h } from '../dom.js';
 import { dueIds, newIds, gradeCard, Grade, formatWait, KINDS } from '../review.js';
 import { previews, newCard } from '../srs.js';
 import { farsi } from '../i18n.js';
+import { cardRank, currentCourse } from '../courses.js';
 
 let kind = '', source = '';
 export let session = null;
@@ -15,23 +16,21 @@ export async function render(ctx, el) {
   const all = await ctx.load('content/cards.json');
   const byId = Object.fromEntries(all.map((c) => [c.id, c]));
   if (session) return card(ctx, el, byId);
-  const titles = await courseTitles(ctx, all);
-  if (source && !titles[source]) source = '';
-  const cards = source ? all.filter((c) => c.course === source) : all;
-  const due = dueIds(ctx.state, cards, new Date(), kind), fresh = newIds(ctx.state, cards, new Date(), kind);
-  el.append(h('h1', {}, 'Review'), h('p', { class: 'muted' }, 'Cards from your notes, spaced so each one comes back just before you forget it.'),
+  const catalog = await ctx.load('content/courses/catalog.json').catch(() => ({ courses: [] }));
+  const withCards = new Set(all.map((c) => c.course));
+  const sources = [['', 'Everything'], ...catalog.courses.filter((c) => withCards.has(c.id)).map((c) => [c.id, c.title]), ['ml', 'Machine learning notes']];
+  if (!sources.some(([id]) => id === source)) source = '';
+  const cards = !source ? all : all.filter((c) => (source === 'ml' ? !c.course : c.course === source));
+  if (!cards.some((c) => c.kind === kind)) kind = '';   // courses only have questions
+  const kinds = KINDS.filter((k) => cards.some((c) => c.kind === k));
+  const first = cardRank(ctx.state, currentCourse(catalog, ctx.state)?.id);
+  const due = dueIds(ctx.state, cards, new Date(), kind), fresh = newIds(ctx.state, cards, new Date(), kind, first);
+  el.append(h('h1', {}, 'Review'), h('p', { class: 'muted' }, 'Each card comes back just before you forget it. New cards come first from the lessons you have read.'),
     h('div', { class: 'grid2', style: 'margin:12px 0' }, tile(due.length, 'due now'), tile(fresh.length, `new today (max ${ctx.state.settings.newPerDay})`)),
-    Object.keys(titles).length ? h('div', { class: 'chips', style: 'margin-bottom:8px' }, [['', 'All sources'], ...Object.entries(titles)].map(([id, name]) => h('button', { type: 'button', class: 'chip', 'data-source': id, 'aria-pressed': String(source === id), onClick: () => { source = id; ctx.rerender(); } }, name))) : null,
-    h('div', { class: 'chips', style: 'margin-bottom:12px' }, ['', ...KINDS].map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(kind === k), onClick: () => { kind = k; ctx.rerender(); } }, KIND_NAMES[k]))),
+    h('label', { class: 'field', style: 'margin-bottom:12px' }, h('span', {}, 'Cards from'),
+      h('select', { id: 'source', style: 'width:100%', onChange: (e) => { source = e.target.value; ctx.rerender(); } }, sources.map(([id, name]) => h('option', { value: id, selected: id === source }, name)))),
+    kinds.length > 1 ? h('div', { class: 'chips', style: 'margin-bottom:12px' }, ['', ...kinds].map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(kind === k), onClick: () => { kind = k; ctx.rerender(); } }, KIND_NAMES[k]))) : null,
     h('button', { type: 'button', class: 'btn primary wide', disabled: !(due.length + fresh.length), onClick: () => { startSession([...due, ...fresh], 'Today'); ctx.rerender(); } }, due.length + fresh.length ? `Start ${due.length + fresh.length} cards` : 'Nothing due. Come back later.'));
-}
-
-// Titles of the courses that have cards; empty while no course has study notes.
-async function courseTitles(ctx, cards) {
-  const ids = new Set(cards.filter((c) => c.course).map((c) => c.course));
-  if (!ids.size) return {};
-  const catalog = await ctx.load('content/courses/catalog.json');
-  return Object.fromEntries(catalog.courses.filter((c) => ids.has(c.id)).map((c) => [c.id, c.title]));
 }
 
 const tile = (n, text) => h('div', { class: 'card tile' }, h('div', { class: 'big' }, n), h('div', { class: 'small muted' }, text));
@@ -48,7 +47,7 @@ function card(ctx, el, byId) {
     h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small', onClick: () => { endSession(); ctx.rerender(); } }, '‹ Stop'),
       h('span', { class: 'grow small muted', style: 'text-align:center' }, `${s.i + 1} / ${s.ids.length} · ${label}`), h('span', { style: 'width:60px' })),
     h('div', { class: 'card flash', style: 'margin-top:12px' }, h('div', { class: 'front', html: c.front }), farsi(c.fa?.f), s.shown ? h('div', { class: 'back', html: c.back }) : null, s.shown ? farsi(c.fa?.b) : null,
-      s.shown && c.course ? h('a', { class: 'small', href: `#/courses/${c.course}/${c.section}` }, 'Read the section') : s.shown && c.kind === 'question' ? h('a', { class: 'small', href: `#/notes/ch-${c.ch}` }, `Read chapter ${c.ch}`) : null),
+      s.shown && c.course ? h('a', { class: 'small', href: `#/courses/${c.course}/${c.section}` }, 'Read the lesson') : s.shown && c.kind === 'question' ? h('a', { class: 'small', href: `#/notes/ch-${c.ch}` }, `Read chapter ${c.ch}`) : null),
     s.shown ? grades(ctx, id) : h('button', { type: 'button', class: 'btn primary wide', style: 'margin-top:12px', onClick: () => { s.shown = true; ctx.rerender(); } }, 'Show answer'));
 }
 

@@ -1,6 +1,6 @@
 # AI Path
 
-A phone companion for learning machine learning and AI engineering. It holds this week's plan, the videos, a textbook of notes, and spaced-repetition review cards, all in one installable web app that also works offline.
+Learn AI engineering on your phone: a track of six courses with lessons, labs, exams and practicals, plus a machine learning textbook, videos and spaced-repetition review cards. One installable web app that also works offline.
 
 **Open the app:** https://momi1370.github.io/ai-path/
 
@@ -14,13 +14,13 @@ Your progress stays on your phone. Use **Progress → Settings and backup** to s
 
 ## What is inside
 
-- **Today**: the ML sessions of the current week (reading, videos, drills) with tick boxes.
+- **Today**: your current course with its next step (lesson, lab, exam, then practical), the six-course track, the cards due, and the machine learning sessions of the plan with tick boxes (folded when that week is over).
 - **Watch**: a book of **sessions** (session N = plan week N), each with its videos in order, so you can find and rewatch any video from any week. Every video has its own page: the player, a **text version** (what it teaches, key points, one line to remember), a quick check from its chapter, and previous/next. The search box finds a video by what it explains (for example "ROC"). The **Index** tab keeps the flat list.
-- **Review**: about 195 cards (questions, glossary terms, formulas) scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs), like Taalmaatje. New cards per day can be 3, 5, 10 or 15.
+- **Review**: about 535 cards (questions, glossary terms, formulas) from the courses and the notes. New cards come first from what you have read, then from your current course. They are scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs), like Taalmaatje. New cards per day can be 3, 5, 10 or 15.
 - **Notes**: 18 chapters, a formula sheet, a reading list, a glossary and full-text search. Your place in each chapter is remembered. **Listen** reads a chapter aloud in a recorded voice (Heart or Emma), highlights the sentence and the word being read, scrolls along, and continues with the next chapter. Tap a sentence to hear it from there. Speed 0.85× to 1.75×, lock-screen controls included.
 - **Courses**: the Dataminded Academy repositories as courses, in a fixed order from mid level to advanced. Each course is split into sections with a lesson note, review cards and a 3-question check, plus the repository's own text (the **Source** view, with a link to the exact file). A course has laptop-only exercises to tick off and a 15-question exam (pass mark 80 %). A section is flagged when its source changed after you read it or after its note was written. A course in the job-ready format adds a worked example per section, a lab guide per exercise, an exam drawn from a separate question bank (spread over the sections, option order shuffled, a reason and a section to reread for each wrong answer) and a self-assessed practical exam with a points rubric. A source repository without a licence is never copied: the course shows original writing and links to the files.
 - **Proof of work** (from Courses or Progress): per course a public project link, the measured result and a CV line. Complete entries (exam and practical passed) can be downloaded as one self-contained HTML page to host anywhere.
-- **Progress**: videos watched, chapters read, streak, cards by memory stage, reviews per day, and the settings, including **Farsi explanations**.
+- **Progress**: lessons read, exams passed, the four steps of every course, videos watched, chapters read, streak, cards by memory stage, reviews per day, and the settings, including **Farsi explanations**.
 - **Farsi** (Progress, Settings): when it is on, a right-to-left Farsi explanation appears under each English paragraph, list item and heading of the chapters, under glossary terms and review cards, and on the video pages, wherever a translation exists. Code, formulas and numbers stay in English. Search also looks in the Farsi text while the setting is on. A chapter that is only partly translated says so at its top.
 
 ## Development

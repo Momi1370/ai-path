@@ -13,3 +13,11 @@ export function pickDay(days, now = new Date()) {
 export function taskIds(week) {
   return week.days.flatMap((d) => [...d.html.matchAll(/data-task="([^"]+)"/g)].map((m) => m[1]));
 }
+
+// True until six days after the plan's last day, so an old plan does not pose as this week's.
+export function isThisWeek(days, now = new Date()) {
+  if (!days.length) return false;
+  const end = new Date(`${days.at(-1).iso}T00:00`);
+  end.setDate(end.getDate() + 6);
+  return localDate(now) <= localDate(end);
+}

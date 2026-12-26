@@ -26,7 +26,7 @@ async function index(ctx, el) {
     if (!hits.length) results.append(h('div', { class: 'card empty' }, 'Nothing found. Try fewer or different words.'));
   };
   const input = h('input', { type: 'search', id: 'q', placeholder: 'Search chapters, terms, videos and courses', value: q, 'aria-label': 'Search notes', onInput: (e) => { q = e.target.value; run(); } });
-  el.append(h('h1', {}, 'Notes'), h('p', { class: 'muted' }, 'A textbook of 18 chapters. Search finds the exact section, or the video page that explains it.'), input, results);
+  el.append(h('h1', {}, 'Notes'), h('p', { class: 'muted' }, 'The machine learning textbook, 18 chapters. Search also covers the courses and the video pages.'), input, results);
   if (q) run();
   const last = ctx.state.last;
   const lastCh = last.startsWith('ch-') ? toc.parts.flatMap((p) => p.chapters).find((c) => `ch-${c.n}` === last) : null;

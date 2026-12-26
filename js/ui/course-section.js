@@ -16,7 +16,7 @@ export async function renderSection(ctx, el, course, index, sectionId) {
   const prev = index.sections[i - 1], next = index.sections[i + 1];
 
   el.append(h('a', { class: 'small', href: `#/courses/${course.id}` }, `‹ ${course.title}`), h('h1', {}, page.title),
-    h('div', { class: 'row small muted' }, h('span', { class: 'grow' }, `Section ${i + 1} of ${index.sections.length} · ${meta.minutes} min`),
+    h('div', { class: 'row small muted' }, h('span', { class: 'grow' }, `Lesson ${i + 1} of ${index.sections.length} · ${meta.minutes} min`),
       flags.read ? h('span', { class: 'pill done' }, 'Read') : null, flags.changedSinceRead ? h('span', { class: 'pill next' }, 'Changed since you read') : null, flags.noteStale ? h('span', { class: 'pill next' }, 'Note out of date') : null),
     open ? null : h('div', { class: 'chips', style: 'margin:12px 0' }, [['lesson', 'Lesson'], ['source', 'Source']].map(([k, label]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(showing === k), onClick: () => { view = k; ctx.rerender(); } }, label))));
 
@@ -42,14 +42,14 @@ export async function renderSection(ctx, el, course, index, sectionId) {
   if (page.quiz.length) {
     const box = h('div', { class: 'card', style: 'margin-top:14px' });
     const last = ctx.state.courses.checks[`${course.id}/${sectionId}`];
-    const start = () => { box.replaceChildren(); runQuiz(ctx, box, { title: 'Section check', questions: page.quiz.slice(0, CHECK_SIZE), passCount: passCount(Math.min(CHECK_SIZE, page.quiz.length)), onDone: (r) => { ctx.update((st) => recordCheck(st, course.id, sectionId, r)); ctx.rerender(); } }); };
-    box.append(h('strong', {}, 'Section check'), h('p', { class: 'small muted' }, last ? `Last result: ${last.score} of ${last.total}.` : `${Math.min(CHECK_SIZE, page.quiz.length)} questions on this section.`), h('button', { type: 'button', class: 'btn wide', onClick: start }, last ? 'Take it again' : 'Take the check'));
+    const start = () => { box.replaceChildren(); runQuiz(ctx, box, { title: 'Lesson check', questions: page.quiz.slice(0, CHECK_SIZE), passCount: passCount(Math.min(CHECK_SIZE, page.quiz.length)), onDone: (r) => { ctx.update((st) => recordCheck(st, course.id, sectionId, r)); ctx.rerender(); } }); };
+    box.append(h('strong', {}, 'Lesson check'), h('p', { class: 'small muted' }, last ? `Last result: ${last.score} of ${last.total}.` : `${Math.min(CHECK_SIZE, page.quiz.length)} questions on this lesson.`), h('button', { type: 'button', class: 'btn wide', onClick: start }, last ? 'Take it again' : 'Take the check'));
     el.append(box);
   }
 
   el.append(h('div', { class: 'row', style: 'margin-top:14px;justify-content:space-between' },
     prev ? h('a', { class: 'btn small', href: `#/courses/${course.id}/${prev.id}` }, '‹ Previous') : h('span'),
-    next ? h('a', { class: 'btn small', href: `#/courses/${course.id}/${next.id}` }, 'Next ›') : h('span')));
+    h('a', { class: `btn small ${flags.read ? 'primary' : ''}`, href: `#/courses/${course.id}${next ? `/${next.id}` : ''}` }, next ? 'Next lesson ›' : 'Labs and exam ›')));
 }
 
 function notFound(el, course) {
