@@ -13,7 +13,7 @@ export function plainBlocks(body) {
 
 const h1 = (body) => /^# (.+)$/m.exec(body)?.[1].trim();
 
-async function piece(repoDir, slide) {
+export async function piece(repoDir, slide) {
   const { text: notes, files } = await slideNotes(repoDir, slide);
   const title = h1(slide.body) ?? slide.fm.label ?? slide.fm.title ?? '';
   const body = cleanMarkdown(plainBlocks(slide.body.replace(/<!--[\s\S]*?-->/g, '').replace(/^# .+$/m, '')));

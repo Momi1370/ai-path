@@ -2,8 +2,19 @@
 // Usage: npm run smoke   (starts its own server; needs Google Chrome, or set CHROME=/path/to/chrome)
 // SHOTS=/some/dir npm run smoke   also saves a screenshot of each screen.
 // SMOKE_ONLY=regex npm run smoke  runs only the checks whose name matches.
+import { readFile } from 'node:fs/promises';
 import { launch } from './browser.mjs';
 import { serve } from './serve.mjs';
+
+// which courses there are decides which of the newer screens can be checked
+const built = (path) => readFile(new URL(`../content/courses/${path}`, import.meta.url), 'utf8').then(JSON.parse);
+const courses = (await built('catalog.json')).courses;
+const coming = courses.find((c) => c.state !== 'ready');
+const ready = await Promise.all(courses.filter((c) => c.state === 'ready').map(async (c) => ({ ...c, exam: await built(`${c.id}/exam.json`), index: await built(`${c.id}/index.json`) })));
+const banked = ready.find((c) => c.exam.bank?.length);
+const practised = ready.find((c) => c.exam.practical);
+const unlicensed = ready.find((c) => c.license === null);
+const skipped = (what) => console.log(`- skipped: ${what} (no such course in the content yet)`);
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -30,6 +41,11 @@ async function check(name, hash, route, expectText, extra) {
   if (problems.length) failed++;
   console.log(`${problems.length ? '✗' : '✓'} ${hash || '(start)'}${problems.map((p) => `\n   - ${p}`).join('')}`);
 }
+
+const continueCard = (course) => async (br, p) => {
+  const href = JSON.stringify(`#/courses/${course.id}/${course.index.sections[0].id}`);
+  if (!(await br.evaluate(`[...document.querySelectorAll("a")].some((a) => a.getAttribute("href") === ${href} && a.textContent.includes(${JSON.stringify(course.title)}))`))) p.push(`Today has no Continue card for ${course.title}`);
+};
 
 try {
   await check('today', '#/today', 'today', 'This week');
@@ -73,7 +89,7 @@ try {
   await check('progress', '#/progress', 'progress', 'Cards by stage');
   await check('courses', '#/courses', 'courses', 'Agentic AI foundations', async (br, p) => {
     const t = await br.text();
-    for (const w of ['Context engineering', 'APIs in plain words', 'Coming soon']) if (!t.includes(w)) p.push(`course map is missing "${w}"`);
+    for (const w of ['Context engineering', 'APIs in plain words', 'Proof of work', ...(coming ? ['Coming soon'] : [])]) if (!t.includes(w)) p.push(`course map is missing "${w}"`);
     if (!(await br.evaluate('document.querySelector("a[href=\\"#/courses/agentic-ai-foundations\\"]")'))) p.push('no link to the first course');
     if (!(await br.evaluate('new Set([...document.querySelectorAll("nav.tabs a")].map((a) => a.offsetTop)).size === 1'))) p.push('the tab bar wraps onto two rows');
   });
@@ -91,7 +107,9 @@ try {
   });
   await check('course-task', '#/courses/agentic-ai-foundations/task/lab-c03', 'courses', 'Add a tool', async (br, p) => {
     if (!/laptop/i.test(await br.text())) p.push('task page does not say it is for the laptop');
+    if (!(await br.evaluate('[...document.querySelectorAll("details.answers")].some((d) => !d.open && /Solution/.test(d.textContent))'))) p.push('the solution is not folded');
   });
+  await check('today-first-course', '?o=48#/today', 'today', 'Continue', continueCard(ready[0]));
   // Quizzes: click the first option every time. The result and the saved score are what matter, not the score itself.
   await check('course-check', '?o=33#/courses/agentic-ai-foundations/what-an-llm-is', 'courses', 'Section check', async (br, p) => {
     await br.evaluate('[...document.querySelectorAll("button")].find((b) => /Take the check/.test(b.textContent)).click()');
@@ -118,8 +136,75 @@ try {
     if (!(await br.waitFor('[...document.querySelectorAll("button.btn.primary")].some((b) => /Start \\d+ cards/.test(b.textContent))', 3000))) p.push('filtering Review by course offers no cards');
   });
   await check('course-missing', '#/courses/does-not-exist', 'courses', 'not found');
-  await check('course-coming', '#/courses/agent-evaluation', 'courses', 'coming soon');
+  if (coming) await check('course-coming', `#/courses/${coming.id}`, 'courses', 'coming soon'); else skipped('coming-soon page');
   await check('course-section-missing', '#/courses/agentic-ai-foundations/nope', 'courses', 'not found');
+
+  await check('practical-none', '?o=40#/courses/agentic-ai-foundations/practical', 'courses', practised?.id === 'agentic-ai-foundations' ? 'Rubric' : 'no practical exam yet');
+  await check('proof', '?o=41#/proof', 'proof', 'Proof of work', async (br, p) => {
+    if (!(await br.evaluate('[...document.querySelectorAll("button")].some((b) => /Download proof page/.test(b.textContent) && b.disabled)'))) p.push('the download should wait for a complete entry');
+    if (!(await br.evaluate('document.getElementById("proof-name").value === ""'))) p.push('the name field is not empty by default');
+    if (!(await br.evaluate(`document.querySelectorAll(".card.proof").length === ${ready.length}`))) p.push('not one entry per ready course');
+  });
+
+  if (banked) {
+    await check('bank-exam', `?o=42#/courses/${banked.id}/exam`, 'courses', 'Exam', async (br, p) => {
+      for (let k = 0; k < 15; k++) {
+        if (!(await br.waitFor(`/question ${k + 1} of 15/.test(document.body.textContent)`, 3000))) { p.push(`bank exam never showed question ${k + 1} of 15`); return; }
+        await br.evaluate('document.querySelector("button.quiz-opt").click()');
+      }
+      if (!(await br.waitFor('document.querySelector(".score")', 3000))) { p.push('exam shows no score'); return; }
+      if (!(await br.evaluate('[...document.querySelectorAll(".wrong")].every((w) => w.querySelector(".why") && w.querySelector("a.reread"))'))) p.push('a wrong answer has no Why or no link to reread');
+      if (!(await br.evaluate(`!!JSON.parse(localStorage.getItem("aipath.v1")).courses.exams[${JSON.stringify(banked.id)}].bank`))) p.push('the bank result was not saved as soon as it showed');
+      // reread a section, come back: the same result is still there
+      const before = await br.text();
+      if (await br.evaluate('!!document.querySelector("a.reread")')) {
+        await br.evaluate('document.querySelector("a.reread").click()');
+        await br.waitFor('/Mark/.test(document.body.textContent)');
+        await br.evaluate('history.back()');
+        if (!(await br.waitFor('document.querySelector(".score")', 5000))) p.push('the result was lost after rereading a section');
+        else if ((await br.text()) !== before) p.push('the result changed after rereading a section');
+      }
+    });
+  } else skipped('bank exam');
+
+  if (practised) {
+    await check('practical', `?o=43#/courses/${practised.id}/practical`, 'courses', 'Self-assessed', async (br, p) => {
+      if (!(await br.evaluate('/0 \\/ 100/.test(document.querySelector(".total").textContent)'))) p.push('the running total does not start at 0');
+      await br.evaluate('document.querySelectorAll("button.rubric").forEach((b) => b.click())');
+      if (!(await br.evaluate('/100 \\/ 100/.test(document.querySelector(".total").textContent) && /Passed/.test(document.querySelector(".total").textContent)'))) p.push('ticking everything does not pass');
+    });
+    // the proof page, with the exam marked as passed (the draw is random, so it cannot be passed by clicking)
+    await check('proof-complete', '?o=44#/proof', 'proof', 'Proof of work', async (br, p) => {
+      const id = JSON.stringify(practised.id);
+      await br.evaluate(`(() => { const s = JSON.parse(localStorage.getItem("aipath.v1")); const r = { best: 13, total: 15, passed: true }; s.courses.exams[${id}] = { ...r, at: "2026-12-26", bank: r }; localStorage.setItem("aipath.v1", JSON.stringify(s)); })()`);
+      await br.evaluate('location.reload()');
+      const card = `document.querySelector('.card.proof[data-course="${practised.id}"]')`;
+      if (!(await br.waitFor(`${card}?.querySelector("textarea")`, 5000))) { p.push('no fields for the course'); return; }
+      const type = (field, value) => br.evaluate(`(() => { const i = ${card}.querySelector('[data-field="${field}"]'); i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event("input")); })()`);
+      await type('link', 'javascript:alert(1)');
+      if (!(await br.evaluate(`/not a full http/.test(${card}.textContent)`))) p.push('a bad link is accepted');
+      await type('link', 'https://github.com/example/project');
+      await type('result', '<b>14 of 15</b> cases right');
+      if (!(await br.evaluate(`/Complete/.test(${card}.querySelector(".pill").textContent) && ${card}.querySelector("textarea").value.includes("14 of 15")`))) p.push('the entry is not complete or the CV line lacks the result');
+      // catch the file the button makes
+      await br.evaluate('(() => { const make = URL.createObjectURL; URL.createObjectURL = (blob) => { blob.text().then((t) => { window.__file = t; }); return make(blob); }; HTMLAnchorElement.prototype.click = function () {}; [...document.querySelectorAll("button")].find((b) => /Download proof page/.test(b.textContent)).click(); })()');
+      if (!(await br.waitFor('window.__file', 3000))) { p.push('no proof page was made'); return; }
+      if (!(await br.evaluate('window.__file.includes("&lt;b&gt;14 of 15") && !window.__file.includes("<b>14") && window.__file.includes("Not affiliated with or certified by Dataminded.")'))) p.push('the proof page is not escaped or lacks the statement');
+    });
+  } else skipped('practical and complete proof entry');
+
+  if (unlicensed) {
+    await check('unlicensed-course', `?o=45#/courses/${unlicensed.id}`, 'courses', 'no licence', async (br, p) => {
+      if (/MIT licence/.test(await br.text())) p.push('claims an MIT licence');
+    });
+    await check('unlicensed-section', `?o=46#/courses/${unlicensed.id}/${unlicensed.index.sections[0].id}`, 'courses', 'no licence', async (br, p) => {
+      if (await br.evaluate('[...document.querySelectorAll("button.chip")].some((b) => /Source/.test(b.textContent))')) p.push('there is a Source tab');
+      if (!(await br.evaluate('[...document.querySelectorAll("a")].some((a) => a.href.startsWith("https://github.com/datamindedacademy/"))'))) p.push('no link to the original files');
+    });
+  } else skipped('course without a licence');
+
+  const guided = ready.find((c) => c.exam.practical && c.index.tasks.length);
+  if (guided) await check('guide', `?o=47#/courses/${guided.id}/task/${guided.index.tasks[0].id}`, 'courses', 'Our guide'); else skipped('lab guide');
 
   // Read-aloud: press Listen, the voice plays and the sentence and word being read are highlighted and move on.
   await check('listen', '#/notes/ch-9', 'notes', 'Logistic regression', async (br, p) => {
@@ -174,9 +259,9 @@ try {
     await br.evaluate('(() => { const i = document.getElementById("q"); i.value = "ROC"; i.dispatchEvent(new Event("input")); })()');
     if (!(await br.waitFor('[...document.querySelectorAll("a.card")].some((a) => /Video · Session 4/.test(a.textContent) && a.getAttribute("href") === "#/notes/v/4jRBRDbJemM")', 5000))) p.push('searching "ROC" in Notes found no video note');
   });
-  await check('today-courses', '?o=30#/today', 'today', 'Continue', async (br, p) => {
-    if (!(await br.evaluate('[...document.querySelectorAll("a")].some((a) => a.getAttribute("href") === "#/courses/agentic-ai-foundations/a-short-history-of-ai" && /Agentic AI foundations/.test(a.textContent))'))) p.push('Today has no Continue card for the current course');
-  });
+  // The exam checks above passed a course: when that was the first one, Today moves on to the next.
+  const passedFirst = [banked?.id, practised?.id].includes(ready[0].id);
+  await check('today-courses', '?o=30#/today', 'today', 'Continue', continueCard(ready[passedFirst ? 1 : 0]));
   await check('progress-courses', '?o=31#/progress', 'progress', 'Courses', async (br, p) => {
     if (!/0 of 10 sections/.test(await br.text())) p.push('Progress shows no per-course block');
   });
@@ -220,6 +305,7 @@ try {
   const cached = await b.evaluate('navigator.serviceWorker.ready.then(() => caches.keys()).then(async (keys) => { const c = await caches.open(keys[0]); return (await c.keys()).length; })').catch(() => 0);
   console.log(`   service worker cache: ${cached} files`);
   if (cached < 40) { failed++; console.log('✗ the service worker did not cache the app'); }
+  if (!(await b.evaluate('caches.match("content/courses/agentic-ai-foundations/exam.json").then((r) => !!r)').catch(() => false))) { failed++; console.log('✗ the exam file is not saved for offline use'); }
   await b.offline(true);
   // "?o=n" makes each of these a real page load (a changed hash alone would not reload the page).
   await check('offline-today', '?o=1#/today', 'today', 'This week');

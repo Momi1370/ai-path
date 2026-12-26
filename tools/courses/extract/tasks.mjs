@@ -11,8 +11,9 @@ export async function extractTaskFiles(repoDir, course) {
     if (!abs.startsWith(root + sep)) throw new Error(`${course.id}: task file ${t.file} is outside the repository`);
     let text;
     try { text = await readFile(abs, 'utf8'); } catch { throw new Error(`${course.id}: task file ${t.file} is not in the repository any more`); }
-    const markdown = cleanMarkdown(text, { dropTodo: false });
-    tasks.push({ id: t.id, title: t.title, file: t.file, markdown, hash: sectionHash(markdown) });
+    const markdown = cleanMarkdown(text, { dropTodo: false, folds: true });
+    // no licence, no copy: the app shows our own guide and a link instead
+    tasks.push({ id: t.id, title: t.title, file: t.file, markdown: course.license === null ? '' : markdown, hash: sectionHash(markdown) });
   }
   return tasks;
 }

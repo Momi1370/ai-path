@@ -25,3 +25,9 @@ export function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.remove(), 2200);
 }
+
+// Hands the reader a file made in the browser.
+export function saveFile(name, text, type) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a); a.click(); a.remove();
+}

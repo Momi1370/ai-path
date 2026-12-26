@@ -7,6 +7,7 @@ import * as review from './ui/review.js';
 import * as notes from './ui/notes.js';
 import * as courses from './ui/courses.js';
 import * as progress from './ui/progress.js';
+import * as proof from './ui/proof.js';
 
 const TABS = [
   ['today', 'Today', '<path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/>'],
@@ -44,12 +45,14 @@ const parse = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean
 
 async function render(fresh = true) {
   const [name = 'today', a, b, c] = parse();
-  const route = TABS.some(([id]) => id === name) ? name : 'today';
+  // the proof page is not a tab of its own: it belongs to Courses
+  const route = name === 'proof' || TABS.some(([id]) => id === name) ? name : 'today';
+  const tab = route === 'proof' ? 'courses' : route;
   const keepScroll = !fresh ? scrollY : 0;
   applyFarsi(ctx.state.settings.farsi);
   for (const fn of leaveHooks) fn();
   leaveHooks = [];
-  document.querySelectorAll('[data-tab]').forEach((t) => { const on = t.dataset.tab === route; t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+  document.querySelectorAll('[data-tab]').forEach((t) => { const on = t.dataset.tab === tab; t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   if (route !== 'review' && review.session && fresh) review.endSession();
   clear(root);
   try {
@@ -58,6 +61,7 @@ async function render(fresh = true) {
     else if (route === 'review') await review.render(ctx, root);
     else if (route === 'notes') await notes.render(ctx, root, a, b);
     else if (route === 'courses') await courses.render(ctx, root, a, b, c);
+    else if (route === 'proof') await proof.render(ctx, root);
     else await progress.render(ctx, root);
   } catch (e) {
     console.warn(e);

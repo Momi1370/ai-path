@@ -9,15 +9,44 @@ const stripTags = (text) => text
   .replace(/<([A-Z][\w-]*)\b[^>]*\/>/g, '')                  // Vue components: <RagPasteAll />
   .replace(/<([A-Z][\w-]*)\b[^>]*>[\s\S]*?<\/\1>/g, '')      // <Component>...</Component>
   .replace(/<br\s*\/?>/gi, '\n')
-  .replace(/<\/?[A-Za-z][^>\n]*>/g, '');                      // any other tag: keep its text
+  .replace(/<(?!https?:\/\/)\/?[A-Za-z][^>\n]*>/g, '');        // any other tag (not a <https://...> link): keep its text
+
+// The last line of the code block that opens at line `i`, or -1. A fence may be indented (a block inside a list);
+// it closes on a line of the same mark, at least as long, with nothing after it.
+export function fenceEnd(lines, i) {
+  const mark = /^[ \t]*(`{3,}(?=[^`]*$)|~{3,})/.exec(lines[i])?.[1];
+  if (!mark) return -1;
+  const close = new RegExp(`^[ \\t]*${mark[0]}{${mark.length},}[ \\t\\r]*$`);
+  return lines.findIndex((line, k) => k > i && close.test(line));
+}
 
 // Fenced code and inline code are left exactly as they are.
 function outsideCode(md, fn) {
-  return md.split(/(^```[\s\S]*?^```)/m).map((part, i) => (i % 2 ? part : part.split(/(`[^`\n]*`)/).map((p, j) => (j % 2 ? p : fn(p))).join(''))).join('');
+  const lines = md.split('\n'), out = [];
+  let prose = [];
+  const flush = () => {
+    if (prose.length) out.push(prose.join('\n').split(/(`[^`\n]*`)/).map((p, i) => (i % 2 ? p : fn(p))).join(''));
+    prose = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const end = fenceEnd(lines, i);
+    if (end < 0) { prose.push(lines[i]); continue; }
+    flush();
+    out.push(lines.slice(i, end + 1).join('\n'));
+    i = end;
+  }
+  flush();
+  return out.join('\n');
 }
 
-export function cleanMarkdown(md, { dropTodo = true } = {}) {
+// A collapsed block (a solution, a hint) becomes ":::details Title" ... ":::", which render.mjs folds again.
+const markFolds = (text) => text
+  .replace(/<details\b[^>\n]*>\s*<summary\b[^>\n]*>(.*?)<\/summary>/gi, (m, title) => `\n\n:::details ${stripTags(title).trim()}\n\n`)
+  .replace(/<\/details>/gi, '\n\n:::\n\n');
+
+export function cleanMarkdown(md, { dropTodo = true, folds = false } = {}) {
   let text = md.replace(/<!--[\s\S]*?-->/g, '');
+  if (folds) text = outsideCode(text, markFolds);
   text = outsideCode(text, stripTags);
   text = text.replace(/\[click\]\s*/g, '').replace(/\sv-click(="[^"]*")?/g, '');
   if (dropTodo) text = text.split('\n').filter((l) => !/\bTODO\b|\[verify\]/.test(l)).join('\n');

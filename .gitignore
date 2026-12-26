@@ -4,3 +4,4 @@ node_modules/
 .venv-kokoro/
 tools/forbidden.local.txt
 i18n/en-blocks.json
+workbooks/

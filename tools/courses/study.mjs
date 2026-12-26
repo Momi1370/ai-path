@@ -1,17 +1,16 @@
-// A study note (courses/<course>/study/<section>.md): front matter, then `## Lesson`, `## Cards`, `## Quiz`.
+// A study note (courses/<course>/study/<section>.md): front matter, then `## Lesson`, an optional `## Example`, `## Cards`, `## Quiz`.
+import { frontMatter, parts } from './md.mjs';
+
 export const LESSON_WORDS = [150, 400];
 export const CARDS = [3, 6];
 export const QUIZ_QUESTIONS = 3;
 
-const sectionOf = (body, name) => new RegExp(`^## ${name}\\s*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm').exec(body)?.[1].trim() ?? '';
-
 export function parseStudy(text) {
-  const fm = /^---\n([\s\S]*?)\n---\n?/.exec(text);
-  const meta = Object.fromEntries((fm?.[1] ?? '').split('\n').map((l) => /^([\w-]+):\s*(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].trim()]));
-  const body = fm ? text.slice(fm[0].length) : text;
-  const lesson = sectionOf(body, 'Lesson');
-  const cards = sectionOf(body, 'Cards').split('\n').map((l) => /^- (.+?)\s+::\s+(.+)$/.exec(l)).filter(Boolean).map((m) => ({ front: m[1].trim(), back: m[2].trim() }));
-  const quiz = sectionOf(body, 'Quiz').split(/\n\s*\n/).map((block) => {
+  const { meta, body } = frontMatter(text);
+  const part = parts(body);
+  const lesson = part.Lesson ?? '', example = part.Example ?? '';
+  const cards = (part.Cards ?? '').split('\n').map((l) => /^- (.+?)\s+::\s+(.+)$/.exec(l)).filter(Boolean).map((m) => ({ front: m[1].trim(), back: m[2].trim() }));
+  const quiz = (part.Quiz ?? '').split(/\n\s*\n/).map((block) => {
     const lines = block.split('\n');
     const q = /^\d+\.\s+(.+)$/.exec(lines[0])?.[1];
     if (!q) return null;
@@ -19,7 +18,7 @@ export function parseStudy(text) {
     const letter = lines.map((l) => /^\s+Answer:\s*([a-z])\s*$/.exec(l)?.[1]).find(Boolean);
     return { q, options, answer: letter ? letter.charCodeAt(0) - 97 : -1 };
   }).filter(Boolean);
-  return { section: meta.section ?? '', sourceHash: meta.source_hash ?? '', lesson, words: lesson ? lesson.split(/\s+/).length : 0, cards, quiz };
+  return { section: meta.section ?? '', sourceHash: meta.source_hash ?? '', lesson, example, words: lesson ? lesson.split(/\s+/).length : 0, cards, quiz };
 }
 
 export function studyProblems(study, section) {

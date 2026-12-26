@@ -20,3 +20,11 @@ test('the service worker lists every module the app imports', async () => {
   const { readdir } = await import('node:fs/promises');
   for (const dir of ['js', 'js/ui']) for (const f of await readdir(new URL(`../${dir}/`, import.meta.url))) if (f.endsWith('.js')) assert.ok(sw.includes(`'${dir}/${f}'`), `${dir}/${f} is missing from sw.js`);
 });
+
+test('every course file, the exam files included, is saved for offline use', async () => {
+  const { readdir } = await import('node:fs/promises');
+  const { files } = JSON.parse(await readFile(new URL('../content/precache.json', import.meta.url), 'utf8'));
+  const built = (await readdir(new URL('../content/courses/', import.meta.url), { recursive: true })).filter((f) => f.endsWith('.json'));
+  assert.ok(built.some((f) => f.endsWith('exam.json')));
+  for (const f of built) assert.ok(files.includes(`content/courses/${f}`), `${f} is not precached`);
+});

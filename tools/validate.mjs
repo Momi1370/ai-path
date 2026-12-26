@@ -1,6 +1,7 @@
 // Checks the generated content: `npm run validate`. Also used by test/content.test.mjs.
 import { readFile, access } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { bankProblems, practicalProblems, combinesOptions } from './courses/exam.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const json = async (p) => JSON.parse(await readFile(root + p, 'utf8'));
@@ -14,26 +15,49 @@ export async function validateCourses(base = root, { strict = true } = {}) {
   for (const c of cat.courses) {
     for (const p of c.prerequisites) if (!ids.has(p)) problems.push(`${c.id}: unknown prerequisite ${p}`);
     if (c.state !== 'ready') continue;
-    for (const k of ['commit', 'date', 'license', 'repo']) if (!c[k]) problems.push(`${c.id}: no ${k} for the attribution`);
+    // license: null is a statement (the source has none); a missing or empty one is a mistake
+    const open = c.license === null;
+    for (const k of ['commit', 'date', 'license', 'repo']) if (!c[k] && !(k === 'license' && open)) problems.push(`${c.id}: no ${k} for the attribution`);
     const index = await json2(base, `content/courses/${c.id}/index.json`);
     if (!index?.sections.length) { problems.push(`${c.id}: no sections`); continue; }
-    for (const t of index.tasks) {
-      const page = await json2(base, `content/courses/${c.id}/t/${t.id}.json`);
-      if (!page?.html) problems.push(`${c.id}/${t.id}: exercise page is empty`);
-    }
+    problems.push(...(index.problems ?? []).map((p) => `${c.id}: ${p}`));
+    const exam = await json2(base, `content/courses/${c.id}/exam.json`);
+    if (!exam) problems.push(`${c.id}: no exam.json (run npm run build)`);
+    const { bank = null, practical = null } = exam ?? {};
+    if (bank) problems.push(...bankProblems(bank, index.sections.map((s) => s.id)).map((p) => `${c.id}: ${p}`));
+    if (practical) problems.push(...practicalProblems(practical).map((p) => `${c.id}: ${p}`));
+    if (/\[verify\]/.test(JSON.stringify(exam))) problems.push(`${c.id}/exam: contains [verify]`);
+
+    const pages = await Promise.all(index.tasks.map((t) => json2(base, `content/courses/${c.id}/t/${t.id}.json`)));
+    // a course in the job-ready format (or one that shows no source text) has our own guide for every task
+    const guided = open || bank || practical || pages.some((page) => page?.guide);
+    index.tasks.forEach((t, i) => {
+      const name = `${c.id}/${t.id}`, page = pages[i];
+      if (!page) return problems.push(`${name}: no exercise page`);
+      if (open && page.html.trim()) problems.push(`${name}: the course has no licence, so it may not carry source text`);
+      if (!open && !page.html) problems.push(`${name}: exercise page is empty`);
+      if (guided && !page.guide?.html.trim()) problems.push(`${name}: no lab guide`);
+      if (/\[verify\]/.test(JSON.stringify(page))) problems.push(`${name}: contains [verify]`);
+    });
+
     for (const sec of index.sections) {
       const name = `${c.id}/${sec.id}`;
       const page = await json2(base, `content/courses/${c.id}/s/${sec.id}.json`);
-      if (!page?.sourceHtml?.trim()) { problems.push(`${name}: source text is empty`); continue; }
+      if (!page) { problems.push(`${name}: no section page`); continue; }
+      if (open && page.sourceHtml.trim()) problems.push(`${name}: the course has no licence, so it may not carry source text`);
+      if (!open && !page.sourceHtml.trim()) { problems.push(`${name}: source text is empty`); continue; }
       if (/\[verify\]/.test(JSON.stringify(page))) problems.push(`${name}: contains [verify]`);
-      if (/\bTODO\b/.test(page.lessonHtml + page.sourceHtml)) problems.push(`${name}: contains TODO`);
+      if (/\bTODO\b/.test(page.lessonHtml + page.exampleHtml + page.sourceHtml)) problems.push(`${name}: contains TODO`);
       if (!sec.hasNote) { if (strict) problems.push(`${name} has no study note`); continue; }
       if (strict && sec.noteStale) problems.push(`${name}: the study note is out of date`);
       const w = plainWords(page.lessonHtml);
       if (w < 150 || w > 400) problems.push(`${name}: lesson has ${w} words (needs 150 to 400)`);
       if (page.cards.length < 3 || page.cards.length > 6) problems.push(`${name}: ${page.cards.length} cards (needs 3 to 6)`);
       if (page.quiz.length !== 3) problems.push(`${name}: ${page.quiz.length} quiz questions (needs 3)`);
-      for (const q of page.quiz) if (q.options.length < 3 || !(q.answer >= 0 && q.answer < q.options.length)) problems.push(`${name}: quiz question ${q.id} has a bad answer or too few options`);
+      for (const q of page.quiz) {
+        if (q.options.length < 3 || !(q.answer >= 0 && q.answer < q.options.length)) problems.push(`${name}: quiz question ${q.id} has a bad answer or too few options`);
+        if (q.options.some(combinesOptions)) problems.push(`${name}: quiz question ${q.id} has an option that points at other options`);
+      }
     }
   }
   return problems;

@@ -30,15 +30,24 @@ SOFTWARE.
 
 ## Course material (content/courses/, shown in the Courses tab)
 
-The course text in the Courses tab (the "Source" view of each section, and the exercise pages) is taken from the
-public repositories of **Dataminded Academy**, copyright Dataminded, published under the MIT licence below. Each
-section links to the exact file it came from, at the version the app was built from. The lesson notes, cards and
-quiz questions are written separately for this app, from that source text.
+The courses are based on the public repositories of **Dataminded Academy**, copyright Dataminded. The lesson notes,
+cards, quiz and exam questions, practical exams and lab guides are written separately for this app. A course can be
+listed here before it is open in the app.
 
-Sources used:
+Sources under the MIT licence below. The "Source" view of each section and the original text on exercise pages are
+taken from them, and each links to the exact file it came from, at the version the app was built from:
 
 - https://github.com/datamindedacademy/agentic-ai-foundations
 - https://github.com/datamindedacademy/context-engineering
+- https://github.com/datamindedacademy/agent-evaluation
+- https://github.com/datamindedacademy/agentic-ai-in-production
+
+Sources without a licence (all rights reserved). Nothing is copied from them: the app shows original writing and links
+to their files.
+
+- https://github.com/datamindedacademy/skill-boost-exposing-apis
+- https://github.com/datamindedacademy/skill-boost-consuming-apis
+- https://github.com/datamindedacademy/dark-data-product-factory
 
 ```
 MIT License

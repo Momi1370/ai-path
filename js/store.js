@@ -15,6 +15,8 @@ export function defaultState() {
     last: '',          // the page you read last, e.g. "ch-9"
     audioPos: {},      // chapter number -> sentence where the voice stopped
     courses: { read: {}, checks: {}, exams: {}, tasks: {} }, // see migrate(): keys are "<course>/<section>", "<course>/<task>" or "<course>"
+    practicals: {},    // course id -> { ticked: { rubric item id: true }, at }
+    proof: { name: '', entries: {} }, // entries: course id -> { link, result, cv }, as typed
     settings: { newPerDay: 10, fontScale: 1, voice: 'heart', rate: 1, farsi: false },
   };
 }
@@ -25,12 +27,19 @@ const mapOf = (v, ok) => (isObject(v) ? Object.fromEntries(Object.entries(v).fil
 // Keeps every saved field that has the right shape and resets only the broken ones,
 // so a damaged save or an odd backup never stops the app from starting.
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isExam = (x) => isObject(x) && isNum(x.best) && isNum(x.total) && typeof x.passed === 'boolean';
+const text = (v) => (typeof v === 'string' ? v : '');
+const mapValues = (map, fn) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, fn(v)]));
+
+const migratePracticals = (raw) => mapValues(mapOf(raw, (x) => isObject(x) && isObject(x.ticked) && typeof x.at === 'string'), (x) => ({ ticked: mapOf(x.ticked, (t) => t === true), at: x.at }));
+const migrateProof = (raw) => ({ name: text(raw?.name), entries: mapValues(mapOf(raw?.entries, isObject), (e) => ({ link: text(e.link), result: text(e.result), cv: text(e.cv) })) });
 function migrateCourses(raw) {
   const c = isObject(raw) ? raw : {};
   return {
     read: mapOf(c.read, (x) => typeof x === 'string'),                                    // section -> source hash when it was marked read
     checks: mapOf(c.checks, (x) => isObject(x) && isNum(x.score) && isNum(x.total) && typeof x.at === 'string'),
-    exams: mapOf(c.exams, (x) => isObject(x) && isNum(x.best) && isNum(x.total) && typeof x.passed === 'boolean' && typeof x.at === 'string'),
+    exams: Object.fromEntries(Object.entries(mapOf(c.exams, (x) => isExam(x) && typeof x.at === 'string'))
+      .map(([id, { bank, ...exam }]) => [id, isExam(bank) ? { ...exam, bank } : exam])),
     tasks: mapOf(c.tasks, (x) => x === true),
   };
 }
@@ -50,6 +59,8 @@ export function migrate(raw) {
     last: typeof raw.last === 'string' ? raw.last : '',
     audioPos: mapOf(raw.audioPos, (x) => Number.isInteger(x) && x >= 0),
     courses: migrateCourses(raw.courses),
+    practicals: migratePracticals(raw.practicals),
+    proof: migrateProof(raw.proof),
     settings: {
       newPerDay: NEW_PER_DAY.includes(s.newPerDay) ? s.newPerDay : base.settings.newPerDay,
       fontScale: typeof s.fontScale === 'number' && s.fontScale >= 0.85 && s.fontScale <= 1.6 ? s.fontScale : 1,

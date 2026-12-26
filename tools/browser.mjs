@@ -1,5 +1,5 @@
 // Minimal headless-Chrome driver over the DevTools protocol (no dependencies).
-// Used by tools/smoke.mjs. `chrome --dump-dom` hangs on some Macs, so we drive Chrome directly.
+// Used by tools/smoke.mjs and tools/workbook.mjs. `chrome --dump-dom` hangs on some Macs, so we drive Chrome directly.
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -109,10 +109,20 @@ export async function launch({ width = 320, height = 900, args = [] } = {}) {
       const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full });
       await writeFile(path, Buffer.from(data, 'base64'));
     },
+    // A4 with page numbers; the page's own @page rule sets the margins.
+    async pdf(path) {
+      const { data } = await send('Page.printToPDF', {
+        printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+        footerTemplate: '<div style="width:100%;text-align:center;font:8px system-ui;color:#5b6577"><span class="pageNumber"></span></div>',
+      });
+      await writeFile(path, Buffer.from(data, 'base64'));
+    },
     async close() {
       ws.close();
+      const gone = proc.exitCode === null ? new Promise((resolve) => proc.once('exit', resolve)) : null;
       proc.kill();
-      await rm(profile, { recursive: true, force: true }).catch(() => {});
+      await Promise.race([gone, sleep(3000)]);   // Chrome still writes to the profile until it is gone
+      await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
     },
   };
 }

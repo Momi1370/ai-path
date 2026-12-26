@@ -1,4 +1,4 @@
-import { h, toast } from '../dom.js';
+import { h, toast, saveFile } from '../dom.js';
 import { stageCounts, STAGES, streak, lastDays } from '../review.js';
 import { isWatched } from '../videos.js';
 import { allVideos } from './watch.js';
@@ -50,11 +50,7 @@ function settings(ctx) {
       h('button', { type: 'button', id: 'farsi', role: 'switch', 'aria-checked': String(s.settings.farsi), class: `switch ${s.settings.farsi ? 'on' : ''}`, onClick: () => { ctx.update((st) => ({ ...st, settings: { ...st.settings, farsi: !st.settings.farsi } })); ctx.rerender(); } }, h('i', {}))),
     h('p', { class: 'small muted' }, 'Your progress stays on this phone. Save a backup file before you clear Safari data or change phones.'),
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
-      h('button', { type: 'button', class: 'btn small', onClick: () => {
-        const blob = new Blob([buildBackup(ctx.state)], { type: 'application/json' });
-        const a = h('a', { href: URL.createObjectURL(blob), download: `ai-path-backup-${new Date().toISOString().slice(0, 10)}.json` });
-        document.body.append(a); a.click(); a.remove();
-      } }, 'Save backup'),
+      h('button', { type: 'button', class: 'btn small', onClick: () => saveFile(`ai-path-backup-${new Date().toISOString().slice(0, 10)}.json`, buildBackup(ctx.state), 'application/json') }, 'Save backup'),
       h('button', { type: 'button', class: 'btn small', onClick: () => file.click() }, 'Restore backup'), file,
       h('button', { type: 'button', class: `btn small ${confirmReset ? 'danger' : ''}`, onClick: () => { if (!confirmReset) { confirmReset = true; ctx.rerender(); return; } confirmReset = false; ctx.update(() => defaultState()); toast('Progress reset'); ctx.rerender(); } }, confirmReset ? 'Tap again to erase everything' : 'Reset progress')));
 }
@@ -70,5 +66,5 @@ async function coursesBlock(ctx) {
       h('div', { class: 'row' }, h('strong', { class: 'grow' }, c.title), p.examPassed ? h('span', { class: 'pill done' }, 'Passed') : null),
       h('div', { class: 'small muted' }, `${p.read} of ${p.total} sections · ${p.tasksDone} of ${p.tasksTotal} tasks · ${exam ? `exam ${exam.best}/${exam.total}` : 'exam not taken'}`));
   }));
-  return h('div', { class: 'card', style: 'margin-top:10px' }, h('strong', {}, 'Courses'), rows);
+  return h('div', { class: 'card', style: 'margin-top:10px' }, h('strong', {}, 'Courses'), rows, h('a', { class: 'btn wide', style: 'margin-top:8px', href: '#/proof' }, 'Proof of work'));
 }

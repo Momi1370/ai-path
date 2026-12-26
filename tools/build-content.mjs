@@ -399,6 +399,7 @@ async function main() {
     const built = await buildCourses({ planDir: PLAN_REPO, outDir: ROOT });
     cards.push(...built.cards);
     search.push(...built.search);
+    warnings.push(...built.problems);
   }
   const titles = Object.fromEntries([...videoTitles].map(([k, v]) => [k, v]));
   await writeFile(out('content/videos.json'), JSON.stringify({ videos: videos.concat(extra), titles }));
