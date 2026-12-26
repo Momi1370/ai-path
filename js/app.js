@@ -59,7 +59,7 @@ async function render(fresh = true) {
     if (route === 'today') await today.render(ctx, root);
     else if (route === 'watch') await watch.render(ctx, root, a);
     else if (route === 'review') await review.render(ctx, root);
-    else if (route === 'notes') await notes.render(ctx, root, a, b);
+    else if (route === 'notes') await notes.render(ctx, root, a, b, c);
     else if (route === 'courses') await courses.render(ctx, root, a, b, c);
     else if (route === 'proof') await proof.render(ctx, root);
     else await progress.render(ctx, root);

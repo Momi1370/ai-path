@@ -1,5 +1,5 @@
 // Builds content/courses/** from the plan repo's courses/ folder: the catalog, one index per course,
-// one page per section and per exercise, and one exam file (bank and practical). Returns the review cards and
+// one page per section and per exercise, one exam file (bank and practical), the key ideas and the videos. Returns the review cards and
 // search entries to merge into the app's own, and the form problems found in the files we write ourselves.
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { parseStudy, isStale } from './study.mjs';
 import { parseBank, parsePractical } from './exam.mjs';
 import { parseGuide, guideProblems } from './guide.mjs';
 import { renderCourseMarkdown, renderCourseInline } from './render.mjs';
+import { buildIdeas, buildVideos } from './extras.mjs';
 
 const readJson = (p, fallback) => readFile(p, 'utf8').then(JSON.parse, () => fallback);
 const readText = (p) => readFile(p, 'utf8').catch(() => null);
@@ -31,7 +32,7 @@ export async function buildCourses({ planDir, outDir }) {
   const lock = await readJson(join(planDir, 'courses/sources.lock.json'), {});
   const root = join(outDir, 'content/courses');
   const write = async (rel, data) => { await mkdir(join(root, rel, '..'), { recursive: true }); await writeFile(join(root, rel), JSON.stringify(data)); };
-  const cards = [], search = [], summary = [], allProblems = [];
+  const cards = [], search = [], summary = [], allProblems = [], lessons = new Map();
 
   for (const course of catalog.courses) {
     const entry = { id: course.id, title: course.title, level: course.level, summary: course.summary, state: course.state, prerequisites: course.prerequisites, repo: course.repo, license: course.license, sections: 0, tasks: 0, quizQuestions: 0 };
@@ -55,6 +56,7 @@ export async function buildCourses({ planDir, outDir }) {
     };
 
     for (const s of source.sections) {
+      lessons.set(`${course.id}/${s.id}`, s.title);
       const md = await upstream(`source/${s.id}.md`);
       const noteText = await readText(join(dir, 'study', `${s.id}.md`));
       const study = noteText ? parseStudy(noteText) : null;
@@ -95,5 +97,14 @@ export async function buildCourses({ planDir, outDir }) {
     allProblems.push(...problems.map((p) => `${course.id}: ${p}`));
   }
   await write('catalog.json', { courses: summary });
+
+  // the short explanations and the videos: optional, and their problems are kept in the file so that validate sees them
+  const ideas = buildIdeas((await readText(join(planDir, 'courses/ideas.md'))) ?? '', lessons);
+  const videos = buildVideos(await readJson(join(planDir, 'courses/videos.json'), { courses: {} }), summary, lessons);
+  search.unshift(...ideas.search);
+  for (const [name, built] of [['ideas.json', ideas], ['videos.json', videos]]) {
+    await write(name, { ...built.data, ...(built.problems.length ? { problems: built.problems } : {}) });
+    allProblems.push(...built.problems);
+  }
   return { cards, search, problems: allProblems };
 }

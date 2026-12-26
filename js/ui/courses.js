@@ -4,6 +4,7 @@ import { renderSection } from './course-section.js';
 import { runQuiz } from './quiz.js';
 import { renderPractical } from './practical.js';
 import { loadCourse, stepRow, lessonBar, trackBar } from './steps.js';
+import { courseVideos } from './watch.js';
 
 const STATE_LABEL = { done: 'Exam passed', current: 'Current', next: 'Next', later: 'Later', coming: 'Coming soon' };
 const PILL = { done: 'done', current: 'next', next: 'next', later: '', coming: '' };
@@ -24,7 +25,7 @@ export async function render(ctx, el, id, sub, task) {
   if (sub === 'task') return taskPage(ctx, el, course, index, task);
   if (sub) return renderSection(ctx, el, course, index, sub);
   finished = null;
-  return coursePage(ctx, el, course, index, await files());
+  return coursePage(ctx, el, course, index, await files(), (await courseVideos(ctx)).find((c) => c.id === id));
 }
 
 async function map(ctx, el, catalog) {
@@ -47,12 +48,13 @@ function attribution(course) {
   return h('p', { class: 'small muted' }, course.license === null ? [`Course by Dataminded Academy. ${NO_LICENCE}`, source] : [`Course material by Dataminded Academy, ${course.license} licence.`, source]);
 }
 
-function coursePage(ctx, el, course, index, files) {
+function coursePage(ctx, el, course, index, files, extra) {
   const { bank, practical } = files, step = nextStep(ctx.state, course, index, files);
   el.append(back(), h('h1', {}, course.title), h('p', { class: 'muted' }, course.summary),
     h('div', { class: 'card hero' }, stepRow(ctx, course, { index, files }), lessonBar(ctx, course, index),
       step ? [h('p', { class: 'next' }, step.text), h('a', { class: 'btn primary wide', href: step.href }, step.button)] : h('p', { class: 'next' }, 'Course complete. Add your project to the ', h('a', { href: '#/proof' }, 'proof page'), '.')),
     h('h2', {}, 'Lessons'), groupSections(index.sections).map((g) => h('div', { class: 'card rows' }, g.name ? h('p', { class: 'label' }, g.name) : null, g.items.map((s) => lessonRow(ctx, course, s)))),
+    extra ? h('a', { class: 'card link', href: `#/watch/${course.id}` }, h('div', { class: 'row' }, h('div', { class: 'grow' }, h('strong', {}, 'Videos'), h('div', { class: 'small muted' }, `${extra.videos.length} to go with this course, optional`)), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'))) : null,
     h('h2', {}, 'Labs'), h('p', { class: 'small muted' }, 'Hands-on exercises: do these at your laptop.'),
     h('div', { class: 'card rows' }, index.tasks.map((t) => {
       const on = !!ctx.state.courses.tasks[`${course.id}/${t.id}`];

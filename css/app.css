@@ -38,7 +38,7 @@ h2 { font-size: 1.05rem; margin: 22px 0 8px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
 .row { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .row > .grow { flex: 1; min-width: 0; }
-.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; min-height: 44px; padding: 8px 18px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--ink); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; min-height: 44px; padding: 8px 18px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; text-decoration: none; color: var(--ink); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 .btn.wide { width: 100%; }
 .btn.small { min-height: 36px; padding: 4px 14px; font-size: .88rem; }
@@ -223,3 +223,15 @@ a.link { display: block; text-decoration: none; color: inherit; margin-top: 10px
 .ml .inner { border-top: 1px solid var(--line); padding: 12px 0 4px; }
 @media (min-width: 800px) { .app { max-width: 720px; } }
 .hero > .steps:first-child { margin-top: 0; }
+
+/* key ideas in Notes: one card per idea, read from top to bottom */
+a.chip { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
+.idea { scroll-margin-top: 12px; }
+.idea h2 { font-size: 1.2rem; margin: 0 0 6px; }
+.idea p { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.idea .what { font-weight: 500; }
+.idea .label { margin: 14px 0 3px; }
+.idea .example { margin: 14px 0 12px; }
+.idea .example .label { margin-top: 0; }
+.idea code { font-family: var(--mono); font-size: .86em; background: var(--code); padding: 1px 5px; border-radius: 5px; }
+.idea > a { display: inline-flex; align-items: center; min-height: 36px; }

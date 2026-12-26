@@ -3,31 +3,38 @@ import { search } from '../search.js';
 import { attach } from './listen.js';
 import { farsi } from '../i18n.js';
 import { metaOf } from './watch.js';
+import { ideasBlock, ideasPage } from './ideas.js';
 
 let q = '';
 
-export async function render(ctx, el, page, section) {
+export async function render(ctx, el, page, section, item) {
   if (!page) return index(ctx, el);
   if (page === 'e') return glossary(ctx, el);
   if (page === 'v') return videoPage(ctx, el, section);
+  if (page === 'i') return ideasPage(ctx, el, section, item);
   return reader(ctx, el, page, section);
 }
 
+// where a search result leads, and the small line that says what it is
+const hrefOf = (e) => (e.idea ? `#/notes/i/${e.group}/${e.idea}` : e.course ? `#/courses/${e.course}/${e.section}` : e.vid ? `#/notes/v/${e.vid}` : e.page ? `#/notes/${e.page}` : `#/notes/ch-${e.ch}${e.id ? `/${e.id}` : ''}`);
+const kindOf = (e) => (e.idea ? `Key idea · ${e.groupTitle}` : e.course ? `Course · ${e.courseTitle}` : e.vid ? `Video · Session ${e.session}` : e.ch ? `Chapter ${e.ch}` : 'Appendix');
+
 async function index(ctx, el) {
-  const toc = await ctx.load('content/toc.json');
+  const [toc, ideas] = await Promise.all([ctx.load('content/toc.json'), ideasBlock(ctx)]);
   const results = h('div', { class: 'stack', style: 'margin-top:12px' });
   const run = async () => {
     results.replaceChildren();
     if (q.trim().length < 2) return;
     const hits = search(await ctx.load('content/search.json'), q, 30, { fa: ctx.state.settings.farsi });
     results.append(h('div', { class: 'label' }, `${hits.length} result${hits.length === 1 ? '' : 's'}`),
-      ...hits.map(({ entry, snippet }) => h('a', { class: 'card', style: 'text-decoration:none;color:inherit', href: entry.course ? `#/courses/${entry.course}/${entry.section}` : entry.vid ? `#/notes/v/${entry.vid}` : entry.page ? `#/notes/${entry.page}` : `#/notes/ch-${entry.ch}${entry.id ? `/${entry.id}` : ''}` },
-        h('strong', {}, entry.title), h('div', { class: 'small muted' }, entry.course ? `Course · ${entry.courseTitle}` : entry.vid ? `Video · Session ${entry.session}` : entry.ch ? `Chapter ${entry.ch}` : 'Appendix'), h('div', { class: 'snippet' }, snippet))));
+      ...hits.map(({ entry, snippet }) => h('a', { class: 'card', style: 'text-decoration:none;color:inherit', href: hrefOf(entry) },
+        h('strong', {}, entry.title), h('div', { class: 'small muted' }, kindOf(entry)), h('div', { class: 'snippet' }, snippet))));
     if (!hits.length) results.append(h('div', { class: 'card empty' }, 'Nothing found. Try fewer or different words.'));
   };
-  const input = h('input', { type: 'search', id: 'q', placeholder: 'Search chapters, terms, videos and courses', value: q, 'aria-label': 'Search notes', onInput: (e) => { q = e.target.value; run(); } });
-  el.append(h('h1', {}, 'Notes'), h('p', { class: 'muted' }, 'The machine learning textbook, 18 chapters. Search also covers the courses and the video pages.'), input, results);
+  const input = h('input', { type: 'search', id: 'q', placeholder: 'Search, for example MCP or harness', value: q, 'aria-label': 'Search notes', onInput: (e) => { q = e.target.value; run(); } });
+  el.append(h('h1', {}, 'Notes'), h('p', { class: 'muted' }, 'Short explanations of the key ideas, then the machine learning textbook. Search covers everything, the courses included.'), input, results);
   if (q) run();
+  if (ideas) el.append(ideas, h('h2', { style: 'margin-top:28px' }, 'Machine learning textbook'));
   const last = ctx.state.last;
   const lastCh = last.startsWith('ch-') ? toc.parts.flatMap((p) => p.chapters).find((c) => `ch-${c.n}` === last) : null;
   if (lastCh) el.append(h('a', { class: 'card', style: 'display:block;text-decoration:none;color:inherit;margin-top:12px', href: `#/notes/ch-${lastCh.n}` },
@@ -47,7 +54,7 @@ async function index(ctx, el) {
         })));
     })));
   el.append(h('div', { class: 'part' }, h('div', { class: 'label' }, 'Appendices'),
-    [...toc.appendices.map((a) => [`#/notes/${a.id}`, a.id === 'e' ? 'Glossary' : a.title]), ['#/watch', 'Video index']].map(([href, title]) => h('a', { class: 'chrow', href, style: 'text-decoration:none;color:inherit' }, h('span', { class: 'grow' }, title), h('span', { class: 'muted' }, '›')))));
+    [...toc.appendices.map((a) => [`#/notes/${a.id}`, a.id === 'e' ? 'Glossary' : a.title]), ['#/watch/index', 'Video index']].map(([href, title]) => h('a', { class: 'chrow', href, style: 'text-decoration:none;color:inherit' }, h('span', { class: 'grow' }, title), h('span', { class: 'muted' }, '›')))));
 }
 
 async function reader(ctx, el, page, section) {

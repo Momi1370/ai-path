@@ -21,6 +21,16 @@ test('the service worker lists every module the app imports', async () => {
   for (const dir of ['js', 'js/ui']) for (const f of await readdir(new URL(`../${dir}/`, import.meta.url))) if (f.endsWith('.js')) assert.ok(sw.includes(`'${dir}/${f}'`), `${dir}/${f} is missing from sw.js`);
 });
 
+test('every course has key ideas and every course has videos', async () => {
+  const read = async (f) => JSON.parse(await readFile(new URL(`../content/courses/${f}.json`, import.meta.url), 'utf8'));
+  const ready = (await read('catalog')).courses.filter((c) => c.state === 'ready').map((c) => c.id);
+  const ideas = (await read('ideas')).groups.flatMap((g) => g.ideas), videos = (await read('videos')).courses;
+  for (const id of ready) {
+    assert.ok(ideas.some((x) => x.course === id), `${id} has no key idea`);
+    assert.ok(videos.find((c) => c.id === id)?.videos.length, `${id} has no video`);
+  }
+});
+
 test('every course file, the exam files included, is saved for offline use', async () => {
   const { readdir } = await import('node:fs/promises');
   const { files } = JSON.parse(await readFile(new URL('../content/precache.json', import.meta.url), 'utf8'));

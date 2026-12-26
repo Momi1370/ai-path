@@ -54,9 +54,18 @@ try {
     if (!(await br.evaluate('[...document.querySelectorAll("a.vrow")].some((a) => /Matrix multiplication as composition/.test(a.textContent) && a.getAttribute("href").startsWith("#/watch/"))'))) p.push('Today lists no video link');
     if (!(await br.evaluate('[...document.querySelectorAll("a.vrow")].some((a) => /^https:/.test(a.getAttribute("href")))'))) p.push('Today has no link to the course page');
   });
-  await check('watch', '#/watch', 'watch', 'videos watched');
+  await check('watch', '#/watch', 'watch', 'videos watched', async (br, p) => {
+    if (!(await br.evaluate(`document.querySelectorAll("details.session").length === ${ready.length} && document.querySelector("details.session").open`))) p.push('Watch does not list the videos of every course, with the current one open');
+  });
+  await check('course-video', '#/watch/1a1VXDdIyrk', 'watch', 'Read the lesson', async (br, p) => {
+    if (!(await br.evaluate('!!document.querySelector("iframe.player")'))) p.push('no player');
+    if (!(await br.evaluate('[...document.querySelectorAll("a.btn")].some((a) => a.getAttribute("href") === "#/courses/agentic-ai-foundations/why-build-your-own-harness")'))) p.push('no link to the lesson');
+  });
+  await check('watch-one-course', '#/watch/dark-data-factory', 'watch', 'videos watched', async (br, p) => {
+    if (!(await br.evaluate('[...document.querySelectorAll("details.session")].filter((d) => d.open).map((d) => d.querySelector("strong").textContent).join() === document.querySelectorAll("details.session strong")[5].textContent'))) p.push('the link from a course does not open its videos');
+  });
   await check('video', '#/watch/Kdsp6soqA7o', 'watch', 'Mark as watched', async (br, p) => { if (!(await br.evaluate('!!document.querySelector("iframe.player")'))) p.push('no player'); });
-  await check('sessions', '#/watch', 'watch', 'videos watched', async (br, p) => {
+  await check('sessions', '#/watch/sessions', 'watch', 'videos watched', async (br, p) => {
     if (!/Session 5/i.test(await br.text())) p.push('Session 5 is not listed');
     if (!(await br.evaluate('document.querySelectorAll("details.session").length >= 5'))) p.push('the sessions book is missing sessions');
     // open Session 4 and see its videos
@@ -71,7 +80,18 @@ try {
     if (!(await br.evaluate('/Session 4/.test(document.body.textContent)'))) p.push('no session label');
   });
   await check('review', '#/review', 'review', 'Start');
-  await check('notes', '#/notes', 'notes', 'Part A');
+  await check('notes', '#/notes', 'notes', 'Part A', async (br, p) => {
+    if (!(await br.evaluate('document.querySelectorAll("a.lesson[href^=\'#/notes/i/\']").length >= 9'))) p.push('Notes does not list the key ideas');
+    await br.evaluate('(() => { const i = document.getElementById("q"); i.value = "harness"; i.dispatchEvent(new Event("input")); })()');
+    if (!(await br.waitFor('document.querySelector("a.card")?.getAttribute("href") === "#/notes/i/agents/harness"', 5000))) p.push('searching "harness" does not show its short explanation first');
+    await br.evaluate('(() => { const i = document.getElementById("q"); i.value = ""; i.dispatchEvent(new Event("input")); })()');
+  });
+  await check('ideas', '#/notes/i/mcp', 'notes', 'USB-C', async (br, p) => {
+    if (!(await br.evaluate('document.querySelectorAll(".idea").length >= 5 && [...document.querySelectorAll(".idea")].every((x) => x.querySelector(".example"))'))) p.push('an idea has no example');
+  });
+  await check('idea-jump', '#/notes/i/agents/harness', 'notes', 'Harness', async (br, p) => {
+    if (!(await br.evaluate('Math.abs(document.getElementById("harness").getBoundingClientRect().top) < 60'))) p.push('the page does not open at the idea');
+  });
   await check('chapter', '#/notes/ch-9', 'notes', 'Logistic regression', async (br, p) => {
     if (!(await br.evaluate('document.querySelectorAll("article math").length > 0'))) p.push('formula did not render');
     if (!(await br.evaluate('[...document.images].every((i) => i.complete && i.naturalWidth > 0)'))) p.push('an image did not load');
@@ -118,7 +138,7 @@ try {
       if (!(await br.waitFor(`/question ${k + 1} of 3/.test(document.body.textContent)`, 3000))) { p.push(`section check never showed question ${k + 1}`); return; }
       await br.evaluate('document.querySelector("button.quiz-opt").click()');
     }
-    if (!(await br.waitFor('/\\d of 3/.test(document.querySelector("h2")?.textContent ?? "")', 3000))) { p.push('section check shows no score'); return; }
+    if (!(await br.waitFor('[...document.querySelectorAll("h2")].some((x) => /\\d of 3/.test(x.textContent))', 3000))) { p.push('section check shows no score'); return; }
     await br.evaluate('[...document.querySelectorAll("button")].find((b) => /^Done$/.test(b.textContent)).click()');
     if (!(await br.waitFor('/Last result: \\d of 3/.test(document.body.textContent)', 3000))) p.push('the section check result was not saved');
   });
@@ -311,6 +331,7 @@ try {
   // "?o=n" makes each of these a real page load (a changed hash alone would not reload the page).
   await check('offline-today', '?o=1#/today', 'today', 'Your track');
   await check('offline-chapter', '?o=2#/notes/ch-9', 'notes', 'Logistic regression', async (br, p) => { if (!(await br.evaluate('[...document.images].every((i) => i.complete && i.naturalWidth > 0)'))) p.push('an image is missing offline'); });
+  await check('offline-ideas', '?o=39#/notes/i/context', 'notes', 'RAG');
   await check('offline-review', '?o=3#/review', 'review', 'Review');
   await check('offline-course', '?o=4#/courses/agentic-ai-foundations/what-an-llm-is', 'courses', 'What an LLM is', async (br, p) => {
     if (!(await br.evaluate('document.querySelector("article.read")?.textContent.length > 200'))) p.push('the section text is not available offline');

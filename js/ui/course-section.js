@@ -1,13 +1,15 @@
 import { h } from '../dom.js';
 import { sectionFlags, markRead, recordCheck, passCount, CHECK_SIZE, NO_LICENCE } from '../courses.js';
 import { runQuiz } from './quiz.js';
+import { courseVideos, courseVideoRow } from './watch.js';
 
 let view = '';   // 'lesson' or 'source'; '' picks by whether the section has a note
 
 export async function renderSection(ctx, el, course, index, sectionId) {
   const meta = index.sections.find((s) => s.id === sectionId);
   if (!meta) return notFound(el, course);
-  const page = await ctx.load(`content/courses/${course.id}/s/${sectionId}.json`);
+  const [page, track, vdata] = await Promise.all([ctx.load(`content/courses/${course.id}/s/${sectionId}.json`), courseVideos(ctx), ctx.load('content/videos.json')]);
+  const videos = track.find((c) => c.id === course.id)?.videos.filter((v) => v.section === sectionId) ?? [];
   const flags = sectionFlags(ctx.state, course.id, meta);
   const open = course.license === null;   // no licence: there is no source text to show
   const showing = open ? 'lesson' : view || (meta.hasNote ? 'lesson' : 'source');
@@ -27,6 +29,7 @@ export async function renderSection(ctx, el, course, index, sectionId) {
       el.append(h('article', { class: 'read', html: page.lessonHtml }));
       if (page.exampleHtml) el.append(h('div', { class: 'example' }, h('div', { class: 'label' }, 'Example'), h('article', { class: 'read', html: page.exampleHtml })));
     }
+    if (videos.length) el.append(h('h2', {}, videos.length > 1 ? 'Videos (optional)' : 'Video (optional)'), h('div', { class: 'stack' }, videos.map((v) => courseVideoRow(ctx, vdata, v))));
     if (open) el.append(h('div', { class: 'card small', style: 'margin-top:14px' }, h('p', { style: 'margin:0 0 6px' }, `Course by Dataminded Academy. ${NO_LICENCE}`), 'Original files: ', originals()));
   } else {
     el.append(h('article', { class: 'read', html: page.sourceHtml }),

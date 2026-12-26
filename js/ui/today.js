@@ -72,7 +72,7 @@ function mlWeek(ctx, week, weeks, vdata, notes) {
   const session = weeks.sessions.find((x) => x.n === week.n);
   return h('details', { class: 'card ml', open: mlOpen ?? isThisWeek(week.days), onToggle: (e) => { mlOpen = e.target.open; } },
     h('summary', {}, h('strong', {}, 'Machine learning sessions'), h('div', { class: 'small muted' }, `Week ${week.n} · ${week.dates} · `, count), h('div', { class: 'bar', style: 'margin-top:8px' }, bar)),
-    session && (session.videos.length || session.links?.length) ? [h('h2', {}, 'Videos this week'), h('p', { class: 'small muted' }, `Session ${session.n}. Tap a video to watch it and read its text version.`), h('div', { class: 'stack', style: 'margin-top:8px' }, sessionRows(ctx, session, vdata, notes)), h('a', { class: 'small', href: '#/watch', style: 'display:inline-block;margin-top:10px' }, 'All sessions')] : null,
+    session && (session.videos.length || session.links?.length) ? [h('h2', {}, 'Videos this week'), h('p', { class: 'small muted' }, `Session ${session.n}. Tap a video to watch it and read its text version.`), h('div', { class: 'stack', style: 'margin-top:8px' }, sessionRows(ctx, session, vdata, notes)), h('a', { class: 'small', href: '#/watch/sessions', style: 'display:inline-block;margin-top:10px' }, 'All sessions')] : null,
     chips, body,
     week.introHtml ? h('details', { class: 'inner' }, h('summary', {}, 'About this week\'s videos'), h('p', { html: week.introHtml })) : null,
     h('details', { class: 'inner' }, h('summary', {}, 'This week is done when'), h('div', { class: 'plan', html: week.doneHtml })));

@@ -12,6 +12,7 @@ export async function validateCourses(base = root, { strict = true } = {}) {
   const cat = await json2(base, 'content/courses/catalog.json');
   if (!cat) return problems;
   const ids = new Set(cat.courses.map((c) => c.id));
+  for (const f of ['ideas.json', 'videos.json']) problems.push(...((await json2(base, `content/courses/${f}`))?.problems ?? []));
   for (const c of cat.courses) {
     for (const p of c.prerequisites) if (!ids.has(p)) problems.push(`${c.id}: unknown prerequisite ${p}`);
     if (c.state !== 'ready') continue;

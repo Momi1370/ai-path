@@ -59,7 +59,9 @@ export async function launch({ width = 320, height = 900, args = [] } = {}) {
   };
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++nextId;
-    pending.set(id, { resolve, reject });
+    // a call that Chrome never answers must fail the check, not hang the whole run
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Chrome did not answer ${method} within 20 seconds`)); }, 20000);
+    pending.set(id, { resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } });
     ws.send(JSON.stringify({ id, method, params }));
   });
 
@@ -106,7 +108,9 @@ export async function launch({ width = 320, height = 900, args = [] } = {}) {
     })()`),
     text: () => evaluate('document.querySelector("main").innerText'),
     async screenshot(path, { full = true } = {}) {
-      const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full });
+      // Chrome never finishes a full-page picture of a very tall page (the Farsi glossary): save one screen of it
+      const fits = full && (await evaluate('document.documentElement.scrollHeight')) < 8000;
+      const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: fits });
       await writeFile(path, Buffer.from(data, 'base64'));
     },
     // A4 with page numbers; the page's own @page rule sets the margins.
